@@ -52,6 +52,7 @@ var DEFAULT_SETTINGS = [
   ['VOLUME_FROM', '', 'Second sending address for standard leads (for example this Gmail account). Blank = everything sends from FROM_ALIAS.'],
   ['PREMIUM_RULE', 'A,partner,abroad', 'Leads that always send from FROM_ALIAS: A = Tier A, partner = agency partners, abroad = clients outside Nigeria. Everything else uses VOLUME_FROM.'],
   ['VOLUME_CAP_FIRST', '25', 'Max first emails a day from VOLUME_FROM.'],
+  ['AI_CONCEPTS', 'FALSE', 'Michael, 29 Nov 2026: only Michael makes concept websites. FALSE = concept pages written by the Claude runs are ignored and any email with a {{CONCEPT}} placeholder is held for Michael.'],
   ['VOLUME_CAP_TOTAL', '50', 'Max emails a day of any kind from VOLUME_FROM (after warm-up).'],
   ['VOLUME_BATCH_SIZE', '15', 'Max cold emails from VOLUME_FROM in each SEND_BATCHES window.'],
   ['VOLUME_GAP_MINUTES', '8', 'Minimum minutes between two cold emails from VOLUME_FROM (0 to 8 extra added).'],
@@ -166,7 +167,7 @@ function tick() {
 }
 
 /** Adds new columns and settings to an existing install, once per schema version (no need to rerun setup). */
-var SCHEMA_V = '3';
+var SCHEMA_V = '4';
 function ensureSchema_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('SCHEMA_V') === SCHEMA_V) return;
@@ -325,7 +326,9 @@ function processBatch_(data) {
       if (Object.keys(ch).length) { updateRow_(mT2, r, ch); msgUpd++; }
     });
   }
-  var previewsAdded = (data.previews && data.previews.length) ? addPreviews_(data.previews, leadsT, keyToId) : 0;
+  var aiConcepts = String(settings_().AI_CONCEPTS || 'FALSE').toUpperCase() === 'TRUE';
+  if (data.previews && data.previews.length && !aiConcepts) log_('info', 'batch', 'ignored ' + data.previews.length + ' concept page(s): only Michael makes concepts (AI_CONCEPTS is FALSE)');
+  var previewsAdded = (data.previews && data.previews.length && aiConcepts) ? addPreviews_(data.previews, leadsT, keyToId) : 0;
   var rfpAdded = (data.rfps && data.rfps.length) ? addRfps_(data.rfps) : 0;
   var rfpUpd = 0;
   (data.rfp_updates || []).slice(0, 50).forEach(function (u) { if (u && u.id && rfpUpdate_(String(u.id), String(u.status || ''), u.note)) rfpUpd++; });
@@ -740,6 +743,10 @@ function deliver_(m, lead, mT, lT, s, fromAddr) {
     var subject = m.subject || (meta ? meta.subject : 'Quick idea for ' + lead.company);
     if (meta && !/^re:/i.test(subject)) subject = 'Re: ' + meta.subject.replace(/^re:\s*/i, '');
     var concept = null, mbody = String(m.body || '');
+    if (mbody.indexOf('{{CONCEPT}}') > -1 && String(s.AI_CONCEPTS || 'FALSE').toUpperCase() !== 'TRUE') {
+      updateRow_(mT, m, { status: 'held', error: 'Has a concept placeholder. Only Michael makes concepts: edit the email or send your own concept.' });
+      return false;
+    }
     if (!isReply) mbody = cleanOld_(mbody);
     if (mbody.indexOf('{{CONCEPT}}') > -1) {
       // "I redesigned your homepage": wait until the concept is live on the Ferrn site (and its screenshot exists).
@@ -1373,7 +1380,7 @@ function dashAction(action, p) {
       });
       break;
     case 'setSetting':
-      if (['AUTO_SEND', 'HOLD_MINUTES', 'DAILY_CAP_FIRST', 'DAILY_CAP_TOTAL', 'SEND_BATCHES', 'BATCH_SIZE', 'GAP_MINUTES', 'VOLUME_FROM', 'PREMIUM_RULE', 'VOLUME_CAP_FIRST', 'VOLUME_CAP_TOTAL', 'VOLUME_BATCH_SIZE', 'VOLUME_GAP_MINUTES', 'VOLUME_RAMP', 'PREVIEW_BASE_URL', 'MONTHLY_TARGET', 'CITIES', 'NICHES', 'LEADS_PER_RUN', 'TRACK_EMAILS'].indexOf(p.key) > -1) setSetting_(p.key, String(p.value).slice(0, 500));
+      if (['AUTO_SEND', 'HOLD_MINUTES', 'DAILY_CAP_FIRST', 'DAILY_CAP_TOTAL', 'SEND_BATCHES', 'BATCH_SIZE', 'GAP_MINUTES', 'VOLUME_FROM', 'PREMIUM_RULE', 'VOLUME_CAP_FIRST', 'VOLUME_CAP_TOTAL', 'VOLUME_BATCH_SIZE', 'VOLUME_GAP_MINUTES', 'VOLUME_RAMP', 'PREVIEW_BASE_URL', 'MONTHLY_TARGET', 'CITIES', 'NICHES', 'LEADS_PER_RUN', 'TRACK_EMAILS', 'NOOPEN_DELAY_DAYS', 'AI_CONCEPTS'].indexOf(p.key) > -1) setSetting_(p.key, String(p.value).slice(0, 500));
       break;
     case 'runNow':
       tick();

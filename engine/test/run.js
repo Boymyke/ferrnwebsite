@@ -414,6 +414,7 @@ console.log('16d. concept-first first emails: wait for the concept, then show it
   const E = makeEnv({ now: '2026-11-26T09:00:00+01:00' }); // Thursday
   E.ctx.setup();
   E.set('HOLD_MINUTES', '0');
+  E.set('AI_CONCEPTS', 'TRUE');
   E.set('PREVIEW_BASE_URL', 'https://www.ferrnagency.com/concept');
   E.dropFile('batch-c.json', {
     leads: [{ key: 'k', company: 'Kargo Lines', niche: 'logistics', email: 'ade@kargolines.co.uk', city: 'London', tier: 'A', website: 'kargolines.co.uk', contact_name: 'Ade' }],
@@ -432,7 +433,7 @@ console.log('16d. concept-first first emails: wait for the concept, then show it
   ok(text.includes('https://www.ferrnagency.com/concept/kargo-lines/') && !text.includes('{{CONCEPT}}'), 'plain text has the concept link, no placeholder');
   // a concept that never goes live: after two days the email goes without it
   const E2 = makeEnv({ now: '2026-11-26T09:00:00+01:00' });
-  E2.ctx.setup(); E2.set('HOLD_MINUTES', '0');
+  E2.ctx.setup(); E2.set('HOLD_MINUTES', '0'); E2.set('AI_CONCEPTS', 'TRUE');
   E2.dropFile('b2.json', { leads: [{ key: 'z', company: 'Zed Care', email: 'hi@zedcare.co.uk', city: 'London', tier: 'A', website: 'zedcare.co.uk' }],
     messages: [{ lead_key: 'z', step: 0, subject: 'hello', body: 'Hi,\n\nI redesigned your homepage:\n\n{{CONCEPT}}\n\nMichael' }] });
   E2.setNow('2026-11-26T09:30:00+01:00'); E2.ctx.tick();
@@ -490,6 +491,24 @@ console.log('16f. old-style lines are taken out before sending; batches can rewr
   E.setNow('2026-11-23T10:10:00+01:00'); E.ctx.tick();
   ok(E.rows('Messages').find(m => m.id === fu.id).body.startsWith('Hi James'), 'a queued follow-up can be rewritten by a batch');
   ok(E.rows('Messages').find(m => m.step == '0').body !== 'nope', 'sent emails cannot be changed');
+}
+
+console.log('16g. only Michael makes concepts: Claude concept pages are ignored and concept emails are held');
+{
+  const E = makeEnv({ now: '2026-11-30T09:00:00+01:00' }); // Monday
+  E.ctx.setup(); E.set('HOLD_MINUTES', '0'); E.set('GAP_MINUTES', '1');
+  ok(String(E.ctx.settings_().AI_CONCEPTS).toUpperCase() === 'FALSE', 'AI_CONCEPTS is FALSE by default');
+  E.dropFile('b.json', { leads: [{ key: 'a', company: 'Acme Cargo', email: 'ops@acmecargo.co.uk', city: 'London', tier: 'A', website: 'acmecargo.co.uk' },
+                                 { key: 'b', company: 'Beta Care', email: 'hi@betacare.co.uk', city: 'Leeds', tier: 'A', website: 'betacare.co.uk' }],
+    previews: [{ key: 'a', slug: 'acme-cargo', company: 'Acme Cargo', html: '<html>' + 'x'.repeat(500) + '</html>' }],
+    messages: [{ lead_key: 'a', step: 0, subject: 'tracking for acme', body: 'Hi Sam,\n\nI made this:\n\n{{CONCEPT}}\n\nWorth a look?\n\nMichael' },
+               { lead_key: 'b', step: 0, subject: 'rota for beta', body: 'Hi Jo,\n\nWant me to put together a quick demo for Beta Care?\n\nMichael' }] });
+  for (let mins = 9 * 60 + 5; mins <= 10 * 60; mins += 5) { E.setNow(`2026-11-30T${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}:00+01:00`); E.ctx.tick(); }
+  const pv = E.ctx.SpreadsheetApp.getActive().getSheetByName('Previews') ? E.rows('Previews') : [];
+  ok(pv.length === 0, 'the concept page from the batch was not saved');
+  const a = E.rows('Messages').find(m => /acmecargo/.test(m.to));
+  ok(a.status === 'held' && /Only Michael makes concepts/.test(a.error), 'the concept email is held for Michael');
+  ok(E.sent.length === 1 && /betacare/.test(E.sent[0].raw), 'the demo-offer email goes out normally');
 }
 
 console.log('17. reply checks stay inside the Gmail read quota');
