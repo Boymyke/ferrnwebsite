@@ -335,9 +335,10 @@ function PinMap({ pins, empty, height }: { pins: Pin[]; empty?: string; height?:
       if (st.current.theme === theme && st.current.tiles) return;
       st.current.tiles?.remove();
       st.current.theme = theme;
-      st.current.tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${theme === 'light' ? 'light_all' : 'dark_all'}/{z}/{x}/{y}{r}.png`, {
-        subdomains: 'abcd', maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      // Esri's grey canvas basemaps need no API key (CARTO's now return an "API key required" image).
+      st.current.tiles = L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${theme === 'light' ? 'World_Light_Gray_Base' : 'World_Dark_Gray_Base'}/MapServer/tile/{z}/{y}/{x}`, {
+        maxZoom: 16,
+        attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       el.current?.setAttribute('data-map-theme', theme);
       // If the basemap can't load (offline, blocked), keep the dots readable on a light graticule.
