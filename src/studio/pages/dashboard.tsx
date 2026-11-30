@@ -13,18 +13,17 @@ export function Dashboard() {
   const d = data;
   const won = Number(d.pipeline?.won_value ?? 0) + Number(d.orders?.revenue ?? 0);
   const pct = Math.min(100, Math.round((won / (d.target || 1)) * 100));
-  const k = d.engine?.kpis;
   return (
     <Page title={`${greet}, ${user.name.split(' ')[0]}`} sub="Here is what needs attention across sales, delivery and content.">
       <div className="kpi-row">
         <div className="kpi feature">
           <div className="kpi-icon">₦</div>
-          <div><h4>Open pipeline</h4><p className="muted">Replied → proposal sent</p></div>
+          <div><h4>Open pipeline</h4><p className="muted">{d.pipeline?.deals ?? 0} {d.pipeline?.deals === 1 ? 'deal' : 'deals'}, replied → proposal sent{d.pipeline?.unpriced ? ` · ${d.pipeline.unpriced} without a value` : ''}</p></div>
           <strong>{ngn(d.pipeline?.open_value ?? 0)}</strong>
           <Link to="/leads" className="kpi-foot">See leads <ArrowRight size={14} strokeWidth={2} /></Link>
         </div>
-        <div className="kpi"><h4>Leads</h4><strong>{d.pipeline?.leads ?? 0}</strong><span className="muted">{d.pipeline?.needs_you ?? 0} need you</span></div>
-        <div className="kpi"><h4>Emails sent this week</h4><strong>{k?.sentWeek ?? '—'}</strong><span className="muted">{k ? `${k.replied} replied · ${k.calls} calls` : 'Connect LeadsHunter'}</span></div>
+        <div className="kpi"><h4>Active leads</h4><strong>{d.pipeline?.active ?? d.pipeline?.leads ?? 0}</strong><span className="muted">{d.pipeline?.needs_you ?? 0} need you · {d.pipeline?.leads ?? 0} in total</span></div>
+        <div className="kpi"><h4>Emails sent this week</h4><strong>{d.emails?.week ?? '—'}</strong><span className="muted">{d.emails ? `since Monday · ${d.emails.weekOpened} opened · ${d.emails.repliesWeek} ${d.emails.repliesWeek === 1 ? 'reply' : 'replies'} · ${d.emails.last7} in 7 days` : ''}</span></div>
         <div className="kpi"><h4>Quotes open</h4><strong>{d.quotes?.open ?? 0}</strong><span className="muted">{ngn(d.quotes?.accepted ?? 0)} accepted</span></div>
       </div>
 

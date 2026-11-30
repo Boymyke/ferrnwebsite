@@ -124,7 +124,20 @@ studio.get('/overview', async (c): Promise<Response> => {
     getSetting(db, 'monthly_target_ngn', '5000000'),
   ]);
   const snap = await c.env.CACHE.get('engine:snapshot', 'json') as any;
-  return c.json({ ok: true, pipeline, byStatus, meetings, quotes, requests, content, orders, activity, target: Number(target),
+  // "This week" = since Monday 00:00 Lagos time (UTC+1, no daylight saving), counted from the real send log.
+  const lagos = new Date(Date.now() + 3600e3);
+  const weekStart = new Date(Date.UTC(lagos.getUTCFullYear(), lagos.getUTCMonth(), lagos.getUTCDate()) - ((lagos.getUTCDay() + 6) % 7) * 864e5 - 3600e3).toISOString();
+  const emails = await first<any>(db, `SELECT SUM(CASE WHEN sent_at >= ? THEN 1 ELSE 0 END) AS week,
+      SUM(CASE WHEN sent_at >= ? AND (open_count > 0 OR click_count > 0) THEN 1 ELSE 0 END) AS week_opened,
+      SUM(CASE WHEN sent_at >= datetime('now','-7 days') THEN 1 ELSE 0 END) AS last7
+    FROM email_log WHERE source = 'outreach' AND status = 'sent'`, weekStart, weekStart).catch(() => null);
+  const realReply = (i: any) => !['bounce', 'auto-reply', 'opt-out', 'not-interested'].includes(String(i?.classification ?? ''));
+  const inbox: any[] = Array.isArray(snap?.inbox) ? snap.inbox : [];
+  const repliesWeek = inbox.filter((i) => realReply(i) && String(i.received_at ?? '') >= weekStart).length;
+  const active = await first<any>(db, "SELECT COUNT(*) AS n FROM leads WHERE status NOT IN ('Lost','Bounced','Opted out','Won')").catch(() => null);
+  const deals = await first<any>(db, "SELECT COUNT(*) AS n, SUM(CASE WHEN COALESCE(est_value,0) = 0 THEN 1 ELSE 0 END) AS unpriced FROM leads WHERE status IN ('Replied','Interested','Call booked','Proposal sent')").catch(() => null);
+  return c.json({ ok: true, pipeline: { ...pipeline, active: active?.n ?? null, deals: deals?.n ?? 0, unpriced: deals?.unpriced ?? 0 }, byStatus, meetings, quotes, requests, content, orders, activity, target: Number(target),
+    emails: { week: Number(emails?.week ?? 0), weekOpened: Number(emails?.week_opened ?? 0), last7: Number(emails?.last7 ?? 0), repliesWeek, weekStart },
     engine: { connected: engineConfigured(c.env), kpis: snap?.kpis ?? null, generated_at: snap?.generated_at ?? null } });
 });
 
