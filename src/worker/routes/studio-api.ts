@@ -422,12 +422,19 @@ studio.patch('/users/:id', async (c): Promise<Response> => {
 
 /* ── LeadsHunter engine ── */
 studio.get('/engine', async (c): Promise<Response> => {
+  // Make-requests recorded in Studio only (cold calls, meetings) are not in the engine: show them in Needs you too.
+  const studioNeeds = async (snap: any) => {
+    const inEngine = new Set((snap?.needsYou ?? []).map((l: any) => l.id));
+    return (await all<any>(c.env.DB, "SELECT id, company, status, needs_you_reason, next_action, updated_at FROM leads WHERE needs_you = 'Y' ORDER BY updated_at DESC LIMIT 50").catch(() => []))
+      .filter((l) => !inEngine.has(l.id)).map((l) => ({ ...l, studio: true }));
+  };
   const cached = await c.env.CACHE.get('engine:snapshot', 'json');
   if (c.req.query('live') && engineConfigured(c.env)) {
     try { await syncEngine(c.env); } catch (e: any) { return c.json({ ok: false, error: e.message, data: cached }, 502); }
-    return c.json({ ok: true, data: await c.env.CACHE.get('engine:snapshot', 'json'), connected: true });
+    const fresh = await c.env.CACHE.get('engine:snapshot', 'json');
+    return c.json({ ok: true, data: fresh, studioNeeds: await studioNeeds(fresh), connected: true });
   }
-  return c.json({ ok: true, data: cached, connected: engineConfigured(c.env) });
+  return c.json({ ok: true, data: cached, studioNeeds: await studioNeeds(cached), connected: engineConfigured(c.env) });
 });
 studio.get('/engine/lead/:id', async (c): Promise<Response> => {
   if (!engineConfigured(c.env)) return c.json({ ok: true, data: null });

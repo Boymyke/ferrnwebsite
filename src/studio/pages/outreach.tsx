@@ -21,8 +21,13 @@ export function Outreach() {
   const [tab, setTab] = useState('soon');
   const [editing, setEditing] = useState<any | null>(null);
   const snap = data?.data;
+  const needs = [...(snap?.needsYou ?? []), ...(data?.studioNeeds ?? [])];
   const act = async (action: string, params: Record<string, unknown>, msg = 'Done') => {
     try { const r = await api('/engine/action', { body: { action, params } }); setData({ ...data, data: r.data }); toast(msg); }
+    catch (x: any) { toast(x.message, 'err'); }
+  }
+  const resolveStudio = async (id: string) => {
+    try { await api(`/r/leads/${id}`, { method: 'PATCH', body: { needs_you: '', needs_you_reason: '' } }); setData({ ...data, studioNeeds: (data?.studioNeeds ?? []).filter((l: any) => l.id !== id) }); toast('Marked as handled'); }
     catch (x: any) { toast(x.message, 'err'); }
   };
   /** One click: open the chat with the message typed in, and mark it sent (follow-ups get scheduled). */
@@ -64,20 +69,20 @@ export function Outreach() {
       ) : null}
       <div className="kpi-row five">
         <div className="kpi"><h4>Sent today</h4><strong>{k.sentToday ?? 0}</strong><span className="muted">cap {s.DAILY_CAP_TOTAL}</span></div>
-        <div className="kpi"><h4>This week</h4><strong>{k.sentWeek ?? 0}</strong></div>
-        <div className="kpi"><h4>Contacted</h4><strong>{k.contacted ?? 0}</strong></div>
-        <div className="kpi"><h4>Replied</h4><strong>{k.replied ?? 0}</strong></div>
-        <div className="kpi"><h4>Calls</h4><strong>{k.calls ?? 0}</strong></div>
+        <div className="kpi"><h4>Last 7 days</h4><strong>{k.sentWeek ?? 0}</strong><span className="muted">emails and WhatsApp</span></div>
+        <div className="kpi"><h4>Contacted</h4><strong>{k.contacted ?? 0}</strong><span className="muted">all time</span></div>
+        <div className="kpi"><h4>Replied</h4><strong>{k.replied ?? 0}</strong><span className="muted">all time</span></div>
+        <div className="kpi"><h4>Calls</h4><strong>{k.calls ?? 0}</strong><span className="muted">all time</span></div>
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[
-        ['needs', `Needs you (${snap?.needsYou?.length ?? 0})`], ['soon', `Sending soon (${snap?.sendingSoon?.length ?? 0})`],
+        ['needs', `Needs you (${needs.length})`], ['soon', `Sending soon (${snap?.sendingSoon?.length ?? 0})`],
         ['held', `Held (${snap?.held?.length ?? 0})`], ['wa', `WhatsApp (${snap?.whatsapp?.length ?? 0})`],
         ['inbox', `Inbox (${snap?.inbox?.filter((i: any) => i.status !== 'handled').length ?? 0})`], ['sent', 'Recently sent'], ['log', 'Engine log'],
       ]} />
       {tab === 'needs' ? <p className="muted small" style={{ margin: '0 0 10px' }}>Only previews and videos a client has asked for land here, for you to make. Pricing questions and call requests wait under Held with the reply already drafted.</p> : null}
-      {tab === 'needs' ? <List rows={snap?.needsYou} empty="Nothing to make right now. A lead shows up here when they ask for a preview or a video." render={(l: any) => (
-        <><div><strong>{l.company}</strong> <Status s={l.status} /><p>{l.needs_you_reason}</p><p className="muted small">{l.next_action}</p></div>
-          <div className="row-actions"><a className="btn sm ghost" href={`/studio/leads/${l.id}`}>Open</a><button className="btn sm" onClick={() => act('resolve', { lead_id: l.id }, 'Marked as handled')}>Done</button></div></>
+      {tab === 'needs' ? <List rows={needs} empty="Nothing to make right now. A lead shows up here when they ask for a preview or a video." render={(l: any) => (
+        <><div><strong>{l.company}</strong> <Status s={l.status} />{l.studio ? <> <Badge>From Studio</Badge> <span className="muted small">since {fmtDate(l.updated_at)}</span></> : null}<p>{l.needs_you_reason}</p><p className="muted small">{l.next_action}</p></div>
+          <div className="row-actions"><a className="btn sm ghost" href={`/studio/leads/${l.id}`}>Open</a><button className="btn sm" onClick={() => l.studio ? resolveStudio(l.id) : act('resolve', { lead_id: l.id }, 'Marked as handled')}>Done</button></div></>
       )} /> : null}
       {tab === 'soon' || tab === 'held' ? <List rows={tab === 'soon' ? snap?.sendingSoon : snap?.held} empty="Queue is empty." render={(m: any) => (
         <><div><strong>{m.company}</strong> <Badge>{m.step === '0' ? 'First email' : `Follow-up ${m.step}`}</Badge> <span className="muted small">→ {m.to} · {m.send_at ? fmtDate(m.send_at, true) : 'next run'}</span>
