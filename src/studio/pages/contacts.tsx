@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { create, fmtDate, update } from '../api';
-import { Status, Tabs, useRoute, useToast, type FieldDef } from '../ui';
+import React, { useEffect, useState } from 'react';
+import { api, create, fmtDate, update } from '../api';
+import { Confirm, Status, Tabs, useRoute, useToast, type FieldDef } from '../ui';
 import { ResourcePage } from './resource';
-import { ExternalLink, Globe, Link2, Mail, Phone, UserPlus } from 'lucide-react';
+import { CalendarClock, ExternalLink, Globe, Link2, Mail, MessageSquarePlus, Phone, UserPlus } from 'lucide-react';
 
 const STATUSES = ['New', 'Keep warm', 'Following up', 'Interested', 'Became a lead', 'Not a fit'];
 
@@ -43,6 +43,7 @@ function NextTouch({ r }: { r: any }) {
         {tone === 'overdue' ? 'Overdue · ' : tone === 'today' ? 'Today · ' : ''}{fmtDate(r.next_touch)}
       </strong>
       {r.next_touch_note ? <div className="muted small">{r.next_touch_note}</div> : null}
+      {r.last_touch ? <div className="muted small">Last spoke {fmtDate(r.last_touch)}</div> : null}
     </>
   );
 }
@@ -82,6 +83,78 @@ function ContactActions({ r, reload, patch }: { r: any; reload: () => void; patc
   );
 }
 
+
+const KINDS: [string, string][] = [['met', 'Met in person'], ['call', 'Call'], ['email', 'Email'], ['whatsapp', 'WhatsApp'], ['meeting', 'Meeting'], ['linkedin', 'LinkedIn'], ['other', 'Other']];
+const kindLabel = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? k;
+
+/** Conversation history with a contact, newest first, and "Add touchpoint" to log the latest one and set the next. */
+function Touchpoints({ r, patch, reload }: { r: any; patch: (v: Record<string, any>) => void; reload: () => void }) {
+  const toast = useToast();
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [all, setAll] = useState(false);
+  const blank = () => ({ at: lagosToday(), kind: 'call', summary: '', next_touch: '', next_touch_note: '' });
+  const [f, setF] = useState<Record<string, string>>(blank);
+  const load = () => api<{ rows: any[] }>(`/contacts/${r.id}/touches`).then((x) => setRows(x.rows)).catch(() => setRows([]));
+  useEffect(() => { load(); }, [r.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    if (!f.summary.trim()) { toast('Say what the conversation was about', 'err'); return; }
+    try {
+      const x = await api<any>(`/contacts/${r.id}/touches`, { body: f });
+      patch({ last_touch: x.contact.last_touch, next_touch: x.contact.next_touch, next_touch_note: x.contact.next_touch_note, status: x.contact.status });
+      setRows([x.touch, ...(rows ?? [])].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)));
+      setF(blank()); setAdding(false); toast('Touchpoint added'); reload();
+    } catch (e: any) { toast(e.message, 'err'); }
+  };
+  const del = async (t: any) => {
+    try { await api(`/contacts/${r.id}/touches/${t.id}`, { method: 'DELETE' }); setRows((rows ?? []).filter((x) => x.id !== t.id)); toast('Removed'); reload(); }
+    catch (e: any) { toast(e.message, 'err'); }
+  };
+  const last = rows?.[0];
+  const shown = all ? rows ?? [] : (rows ?? []).slice(0, 3);
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  return (
+    <section className="touches">
+      <div className="touches-head">
+        <h3>Touchpoints</h3>
+        {!adding ? <button className="btn sm primary" onClick={() => setAdding(true)}><MessageSquarePlus size={14} />Add touchpoint</button> : null}
+      </div>
+      <div className="touch-next">
+        <CalendarClock size={15} />
+        {r.next_touch ? <span><strong>Next touch: {fmtDate(r.next_touch)}</strong>{r.next_touch_note ? ` · ${r.next_touch_note}` : ''}</span> : <span className="muted">No next touch set</span>}
+      </div>
+      {adding ? (
+        <div className="touch-form">
+          <div className="touch-grid">
+            <label>Date<input type="date" value={f.at} onChange={set('at')} /></label>
+            <label>How<select value={f.kind} onChange={set('kind')}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          </div>
+          <label>What was the conversation about?<textarea rows={3} value={f.summary} onChange={set('summary')} placeholder="What they said, what you agreed, anything worth remembering" /></label>
+          <div className="touch-grid">
+            <label>Next touch on<input type="date" value={f.next_touch} onChange={set('next_touch')} /></label>
+            <label>Next touch: what to do<input value={f.next_touch_note} onChange={set('next_touch_note')} placeholder="Send the proposal, call after their launch…" /></label>
+          </div>
+          <div className="touch-actions"><button className="btn sm ghost" onClick={() => { setAdding(false); setF(blank()); }}>Cancel</button><button className="btn sm primary" onClick={save}>Save touchpoint</button></div>
+        </div>
+      ) : null}
+      {rows === null ? <p className="muted small">Loading…</p> : !rows.length ? <p className="muted small">No conversations logged yet. Add the first one, for example where you met.</p> : (
+        <>
+          {last && !adding ? <p className="muted small" style={{ margin: '0 0 8px' }}>Last conversation: {fmtDate(last.at)} ({kindLabel(last.kind).toLowerCase()})</p> : null}
+          <ol className="touch-list">{shown.map((t: any) => (
+            <li key={t.id}>
+              <div className="touch-meta"><strong>{fmtDate(t.at)}</strong> · {kindLabel(t.kind)}{t.created_by ? <span className="muted"> · {t.created_by}</span> : null}
+                <Confirm text="Remove this touchpoint?" className="link-btn" onYes={() => del(t)}>Remove</Confirm></div>
+              <p className="pre">{t.summary}</p>
+              {t.next_touch || t.next_touch_note ? <p className="muted small">Next: {t.next_touch ? fmtDate(t.next_touch) : ''}{t.next_touch_note ? `${t.next_touch ? ' · ' : ''}${t.next_touch_note}` : ''}</p> : null}
+            </li>
+          ))}</ol>
+          {rows.length > 3 ? <button className="link-btn" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button> : null}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Contacts() {
   const [view, setView] = useState('all');
   const params: Record<string, string> = view === 'due' ? { due: 'now' } : view === 'later' ? { due: 'later' } : view === 'all' ? {} : { status: view };
@@ -99,7 +172,7 @@ export function Contacts() {
         { key: 'status', label: 'Status', render: (r) => <Status s={r.status} /> },
       ]}
       fields={FIELDS}
-      drawerExtra={(r, reload, patch) => <ContactActions r={r} reload={reload} patch={patch} />}
+      drawerExtra={(r, reload, patch) => <><ContactActions r={r} reload={reload} patch={patch} /><Touchpoints r={r} patch={patch} reload={reload} /></>}
     />
   );
 }

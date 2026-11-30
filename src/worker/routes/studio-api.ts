@@ -359,6 +359,7 @@ studio.delete('/r/:res/:id', async (c): Promise<Response> => {
   if (!can(u, res.writeRole === 'sales' ? 'editor' : 'admin')) return c.json({ ok: false, error: 'Only admins can delete this.' }, 403);
   const before = await first<Record<string, unknown>>(c.env.DB, `SELECT * FROM ${res.table} WHERE id = ?`, id);
   if (!before) return c.json({ ok: false }, 404);
+  if (res.table === 'contacts') await run(c.env.DB, 'DELETE FROM contact_touches WHERE contact_id = ?', id).catch(() => null);
   if (res.table === 'leads') {
     // A LeadsHunter lead lives in the engine's sheet too: remove it there first (cancels its pending emails and
     // suppresses the address), otherwise the next sync would bring it straight back.
@@ -435,6 +436,45 @@ studio.patch('/users/:id', async (c): Promise<Response> => {
 });
 
 /* ── LeadsHunter engine ── */
+/* ── Contacts: touchpoints (each conversation and the next touch agreed) ── */
+studio.get('/contacts/:id/touches', async (c): Promise<Response> => {
+  const rows = await all(c.env.DB, 'SELECT * FROM contact_touches WHERE contact_id = ? ORDER BY at DESC, created_at DESC LIMIT 200', c.req.param('id'));
+  return c.json({ ok: true, rows });
+});
+studio.post('/contacts/:id/touches', async (c): Promise<Response> => {
+  const u = c.get('user')!; const contactId = c.req.param('id');
+  if (!can(u, 'sales')) return c.json({ ok: false, error: 'You can view this but not change it.' }, 403);
+  const contact = await first<any>(c.env.DB, 'SELECT id, name, status FROM contacts WHERE id = ?', contactId);
+  if (!contact) return c.json({ ok: false, error: 'Contact not found' }, 404);
+  const b = (await c.req.json().catch(() => ({}))) as Record<string, any>;
+  const date = (v: any) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
+  const at = date(b.at) ?? new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
+  const summary = String(b.summary ?? '').trim().slice(0, 4000);
+  if (!summary) return c.json({ ok: false, error: 'Say what the conversation was about.' }, 400);
+  const kinds = ['met', 'call', 'email', 'whatsapp', 'meeting', 'linkedin', 'other'];
+  const kind = kinds.includes(b.kind) ? b.kind : 'other';
+  const next = date(b.next_touch); const nextNote = String(b.next_touch_note ?? '').trim().slice(0, 500) || null;
+  const id = newId('tp_');
+  await run(c.env.DB, 'INSERT INTO contact_touches (id, contact_id, at, kind, summary, next_touch, next_touch_note, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    id, contactId, at, kind, summary, next, nextNote, u.name);
+  // The contact carries the latest conversation date and the next touch, for sorting and "Due now".
+  const latest = await first<any>(c.env.DB, 'SELECT at FROM contact_touches WHERE contact_id = ? ORDER BY at DESC LIMIT 1', contactId);
+  const status = b.status && typeof b.status === 'string' ? b.status : (contact.status === 'New' ? 'Following up' : contact.status);
+  await run(c.env.DB, 'UPDATE contacts SET last_touch = ?, next_touch = ?, next_touch_note = ?, status = ?, updated_at = ?, updated_by = ? WHERE id = ?',
+    latest?.at ?? at, next, nextNote, status, new Date().toISOString(), u.name, contactId);
+  await audit(c, 'contacts', contactId, 'touch', `${u.name} logged a ${kind} with ${contact.name}: ${summary.slice(0, 80)}`, null, { at, kind, summary, next_touch: next, next_touch_note: nextNote });
+  return c.json({ ok: true, touch: await first(c.env.DB, 'SELECT * FROM contact_touches WHERE id = ?', id), contact: await first(c.env.DB, 'SELECT * FROM contacts WHERE id = ?', contactId) });
+});
+studio.delete('/contacts/:id/touches/:tid', async (c): Promise<Response> => {
+  const u = c.get('user')!;
+  if (!can(u, 'sales')) return c.json({ ok: false, error: 'You can view this but not change it.' }, 403);
+  await run(c.env.DB, 'DELETE FROM contact_touches WHERE id = ? AND contact_id = ?', c.req.param('tid'), c.req.param('id'));
+  const latest = await first<any>(c.env.DB, 'SELECT at FROM contact_touches WHERE contact_id = ? ORDER BY at DESC LIMIT 1', c.req.param('id'));
+  await run(c.env.DB, 'UPDATE contacts SET last_touch = ? WHERE id = ?', latest?.at ?? null, c.req.param('id'));
+  await audit(c, 'contacts', c.req.param('id'), 'touch-delete', `${u.name} removed a touchpoint`, null, null);
+  return c.json({ ok: true });
+});
+
 studio.get('/engine', async (c): Promise<Response> => {
   // Make-requests recorded in Studio only (cold calls, meetings) are not in the engine: show them in Needs you too.
   const studioNeeds = async (snap: any) => {
