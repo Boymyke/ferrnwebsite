@@ -327,9 +327,12 @@ studio.patch('/r/:res/:id', async (c): Promise<Response> => {
   if (d.changed.length) {
     await audit(c, res.table, id, 'update', `${u.name} edited ${res.label} “${String(before[res.title] ?? id).slice(0, 60)}” (${d.changed.join(', ')})`, d.before, d.after);
   }
-  // Keep the LeadsHunter engine in step when a synced lead's status changes.
-  if (key === 'leads' && before.origin === 'engine' && 'status' in data && engineConfigured(c.env)) {
-    c.executionCtx.waitUntil(engineCall(c.env, 'dashAction', ['setStatus', { lead_id: id, status: data.status }]).catch(() => null));
+  // Keep the LeadsHunter engine in step when a synced lead's status or value changes. The engine is the source the
+  // sync copies back into Studio, so a value changed only here would be overwritten at the next sync.
+  if (key === 'leads' && before.origin === 'engine' && ('status' in data || 'est_value' in data) && engineConfigured(c.env)) {
+    const params: Record<string, unknown> = { lead_id: id, status: 'status' in data ? data.status : before.status };
+    if ('est_value' in data) params.est_value = data.est_value ?? '';
+    await engineCall(c.env, 'dashAction', ['setStatus', params]).catch(() => null);
   }
   if (key === 'content') await rearmAfterEdit(c.env, before, data);
   if (res.public) await bumpContentVersion(c.env);
