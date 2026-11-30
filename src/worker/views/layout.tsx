@@ -92,10 +92,9 @@ export function Layout(p: LayoutProps) {
 function Intro() {
   return (
     <div class="intro" aria-hidden="true" data-intro-words="Websites?|Web apps?|AI automations?" data-intro-final="all in|FERRN">
-      <div class="intro-half intro-half-l"></div>
-      <div class="intro-half intro-half-r"></div>
       <p class="intro-type"><span class="intro-text" data-intro-text></span><span class="intro-caret"></span></p>
-      <div class="intro-bob">{raw(ghostSvg('introg', 228, 238))}</div>
+      <div class="intro-drop intro-drop-orange"></div>
+      <div class="intro-drop intro-drop-black"></div>
     </div>
   );
 }

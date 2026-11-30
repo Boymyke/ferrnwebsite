@@ -1410,27 +1410,6 @@ main .room-close h2.h-display { max-width: 16ch; }
 .bob-ghost.act-peek .g-arm-l { --cov: 40deg; }
 @media (prefers-reduced-motion: reduce) { .ghost .g-body-wrap, .bob-ghost[class*="act-"] .ghost, .bob-ghost[class*="act-"] .g-arm, .bob-ghost[class*="act-"] .g-eyes { animation: none !important; } }
 
-/* ── Intro (22 Nov): Bob arrives and pulls the curtains open with his hands ── */
-.play-intro .intro { background: transparent; }
-.intro-half { position: absolute; top: 0; bottom: 0; width: 50.5%; z-index: 0; background: #090a0c; transition: transform 1.05s cubic-bezier(.7,0,.2,1); will-change: transform; }
-.intro-half-l { left: 0; box-shadow: inset -2px 0 0 rgba(249,68,6,.0); }
-.intro-half-r { right: 0; }
-.intro-half::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40px; background: linear-gradient(90deg, transparent, rgba(249,68,6,.0)); }
-.intro.open .intro-half-l { transform: translateX(-102%); }
-.intro.open .intro-half-r { transform: translateX(102%); }
-.intro.grip .intro-half-l { box-shadow: inset -3px 0 0 var(--orange), inset -40px 0 60px -30px rgba(249,68,6,.5); }
-.intro.grip .intro-half-r { box-shadow: inset 3px 0 0 var(--orange), inset 40px 0 60px -30px rgba(249,68,6,.5); }
-.intro-type { z-index: 2; transition: opacity .3s, transform .4s; }
-.intro.bob-in .intro-type { opacity: 0; transform: translateY(-30px); }
-.intro-bob { position: absolute; left: 50%; top: 50%; z-index: 3; width: 200px; translate: -50% -50%; transform: translateY(110vh); opacity: 0; transition: transform .9s cubic-bezier(.3,1.25,.5,1), opacity .3s; pointer-events: none; }
-.intro.bob-in .intro-bob { transform: translateY(0); opacity: 1; }
-.intro.grip .intro-bob .g-arm-l { transform: rotate(-12deg) translateX(-10px); }
-.intro.grip .intro-bob .g-arm-r { transform: rotate(12deg) translateX(10px); }
-.intro.open .intro-bob .g-arm-l { transform: rotate(-30deg) translateX(-16px); transition-duration: .5s; }
-.intro.open .intro-bob .g-arm-r { transform: rotate(30deg) translateX(16px); transition-duration: .5s; }
-.intro.open .intro-bob .g-mouth { transform: scaleY(2.2); }
-.intro.home .intro-bob { transition: transform .9s cubic-bezier(.6,0,.3,1), opacity .4s .6s; transform: translate(calc(50vw - 70px), calc(50vh - 70px)) scale(.33); opacity: 0; }
-.intro.away { animation: none; }
 
 /* ── Bob as a real ghost (23 Nov): glowing aura that breathes, see-through drift, mist from the tail, now and then he fades ── */
 .ghost .g-body-wrap { animation: g-drift 5.2s ease-in-out infinite; transform-box: view-box; transform-origin: 80px 30px; }
@@ -1440,8 +1419,7 @@ main .room-close h2.h-display { max-width: 16ch; }
 @keyframes g-float-wide { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-6px, -10px); } 65% { transform: translate(4px, -4px); } }
 
 /* ── Bob's fingers (23 Nov): each finger wiggles on its own; faster when he waves or talks ── */
-.bob-ghost.act-wave .g-arm-r .g-f, .bob-ghost.act-wave2 .g-arm-l .g-f, .intro.open .intro-bob .g-f, .bobx-ghost.talking .g-f, .bobx-panel[data-talk="speaking"] .g-f { animation-duration: .55s; }
-.intro.grip .intro-bob .g-f { animation: none; transform: rotate(-22deg); }
+.bob-ghost.act-wave .g-arm-r .g-f, .bob-ghost.act-wave2 .g-arm-l .g-f, .bobx-ghost.talking .g-f, .bobx-panel[data-talk="speaking"] .g-f { animation-duration: .55s; }
 @media (prefers-reduced-motion: reduce) { .ghost .g-f { animation: none !important; } }
 
 /* ── Bob, 23 Nov (2): fingers bend from the knuckle; no glow anywhere around him ── */
@@ -1453,5 +1431,4 @@ main .room-close h2.h-display { max-width: 16ch; }
 .ghost .g-arm-r { transform-origin: 120px 94px; }
 .bob-ghost .ghost, .bob-ghost:hover .ghost { filter: drop-shadow(0 6px 10px rgba(0,0,0,.22)); }
 .bob-ghost .ghost-float::before { display: none; }
-.intro-bob .ghost { width: 200px; height: auto; display: block; filter: none; }
 @keyframes g-phase { 0%, 100% { opacity: 1; } 35%, 60% { opacity: .4; } }
