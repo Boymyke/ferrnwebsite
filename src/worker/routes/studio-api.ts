@@ -40,6 +40,11 @@ const R: Record<string, Resource> = {
     writable: ['niche', 'company', 'website', 'email', 'phone', 'contact_name', 'role', 'city', 'country', 'tier', 'score', 'gaps', 'pitch',
       'est_value', 'status', 'preview_url', 'next_action', 'needs_you', 'needs_you_reason', 'notes', 'source', 'origin', 'maps_place_id', 'rating', 'found_by'],
     search: ['company', 'email', 'phone', 'city', 'contact_name', 'gaps'], filters: ['status', 'niche', 'city', 'tier', 'origin', 'found_by'] },
+  contacts: { table: 'contacts', label: 'contact', title: 'name', idPrefix: 'ct_',
+    order: "CASE WHEN status IN ('Became a lead','Not a fit') THEN 2 WHEN next_touch IS NULL OR next_touch = '' THEN 1 ELSE 0 END, next_touch, COALESCE(updated_at, created_at) DESC", writeRole: 'sales',
+    writable: ['name', 'role', 'company', 'what_they_do', 'website', 'email', 'phone', 'linkedin', 'city', 'country', 'met_at', 'met_on', 'met_context',
+      'interest', 'status', 'next_touch', 'next_touch_note', 'last_touch', 'tags', 'notes', 'lead_id'],
+    search: ['name', 'company', 'email', 'phone', 'met_at', 'what_they_do', 'tags', 'city'], filters: ['status', 'met_at'] },
   meetings: { table: 'meetings', label: 'meeting', title: 'title', idPrefix: 'm_', order: 'starts_at DESC', writeRole: 'sales',
     writable: ['lead_id', 'title', 'starts_at', 'duration_min', 'channel', 'location_url', 'attendees', 'status', 'agenda', 'notes', 'outcome', 'next_step'],
     search: ['title', 'notes'], filters: ['status', 'lead_id'] },
@@ -260,6 +265,12 @@ studio.get('/r/:res', async (c): Promise<Response> => {
     const kind = c.req.query('kind');
     if (kind && LEAD_KINDS[kind]) where.push(LEAD_KINDS[kind]);
   }
+  if (c.req.param('res') === 'contacts') {
+    const due = c.req.query('due');
+    const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10); // Lagos date
+    if (due === 'now') { where.push("next_touch IS NOT NULL AND next_touch <> '' AND next_touch <= ? AND status NOT IN ('Became a lead','Not a fit')"); params.push(today); }
+    if (due === 'later') { where.push("next_touch > ? AND status NOT IN ('Became a lead','Not a fit')"); params.push(today); }
+  }
   if (c.req.param('res') === 'content') {
     const from = c.req.query('from'), to = c.req.query('to');
     if (from) { where.push('scheduled_at >= ?'); params.push(from); }
@@ -297,7 +308,7 @@ studio.post('/r/:res', async (c): Promise<Response> => {
     data.total = quoteTotals(items, Number(data.discount_pct ?? 0), Number(data.tax_pct ?? 7.5)).total;
   }
   if (key === 'leads') { data.created = new Date().toISOString().slice(0, 10); data.origin = data.origin ?? 'studio'; data.status = data.status ?? 'New'; }
-  if (['meetings', 'quotes', 'content'].includes(key)) data.created_by = u.name;
+  if (['meetings', 'quotes', 'content', 'contacts'].includes(key)) data.created_by = u.name;
   if (res.table !== 'orders' && res.table !== 'requests') data.updated_by = u.name;
   const cols = Object.keys(data);
   await run(c.env.DB, `INSERT INTO ${res.table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, ...cols.map((k) => data[k]));

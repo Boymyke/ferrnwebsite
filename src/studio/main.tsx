@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
-import { Activity, MailOpen, Bell, CheckCheck, BellOff, FileSearch, FolderKanban, TextCursorInput, Bot, Link2, HelpCircle, Sun, BookUser } from 'lucide-react';
+import { Activity, MailOpen, Bell, CheckCheck, BellOff, FileSearch, FolderKanban, TextCursorInput, Bot, Link2, HelpCircle, Sun, BookUser, Contact } from 'lucide-react';
 import { ago, api, can, type User } from './api';
 import { Link, RouterCtx, ToastHost, UserCtx, useRoute, useUser, useToast } from './ui';
 
@@ -10,6 +10,7 @@ import { Dashboard } from './pages/dashboard';
 import { Leads, Prospect } from './pages/leads';
 import { Outreach } from './pages/outreach';
 import { Meetings } from './pages/meetings';
+import { Contacts } from './pages/contacts';
 import { Quotes } from './pages/quotes';
 import { Proposals } from './pages/proposals';
 import { FileSignature, Lightbulb } from 'lucide-react';
@@ -34,7 +35,7 @@ import {
 const I = (C: React.ComponentType<any>) => <C size={17} strokeWidth={1.8} aria-hidden="true" />;
 
 const NAV: { group: string; items: [string, string, React.ReactNode, User['role']?][] }[] = [
-  { group: 'Main', items: [['/', 'Dashboard', I(LayoutDashboard)], ['/analytics', 'Analytics', I(Activity)], ['/leads', 'Leads', I(Users)], ['/concepts', 'Concepts', I(Lightbulb)], ['/prospect', 'Find leads', I(Radar)], ['/outreach', 'Outreach', I(Send)], ['/social', 'Social DMs', I(AtSign)], ['/emails', 'Emails', I(MailOpen)], ['/whatsapp', 'WhatsApp', I(MessageCircle)], ['/calls', 'Cold calls', I(PhoneCall)], ['/meetings', 'Meetings', I(CalendarClock)], ['/quotes', 'Quotes', I(Receipt)], ['/proposals', 'Proposals', I(FileSignature)], ['/rfps', 'RFPs', I(FileSearch)]] },
+  { group: 'Main', items: [['/', 'Dashboard', I(LayoutDashboard)], ['/analytics', 'Analytics', I(Activity)], ['/leads', 'Leads', I(Users)], ['/concepts', 'Concepts', I(Lightbulb)], ['/prospect', 'Find leads', I(Radar)], ['/outreach', 'Outreach', I(Send)], ['/social', 'Social DMs', I(AtSign)], ['/emails', 'Emails', I(MailOpen)], ['/whatsapp', 'WhatsApp', I(MessageCircle)], ['/calls', 'Cold calls', I(PhoneCall)], ['/meetings', 'Meetings', I(CalendarClock)], ['/contacts', 'Contacts', I(Contact)], ['/quotes', 'Quotes', I(Receipt)], ['/proposals', 'Proposals', I(FileSignature)], ['/rfps', 'RFPs', I(FileSearch)]] },
   { group: 'Marketing', items: [['/content', 'Content', I(PenSquare)], ['/interactions', 'Interactions', I(Heart)], ['/ads', 'Ads', I(Megaphone)]] },
   { group: 'Marketplace', items: [['/marketplace/products', 'Products', I(Package)], ['/marketplace/demos', 'Demos', I(MonitorPlay)], ['/marketplace/orders', 'Orders', I(ShoppingBag)], ['/marketplace/requests', 'Enquiries', I(Inbox)]] },
   { group: 'Projects', items: [['/projects', 'Projects', I(FolderKanban)]] },
@@ -57,6 +58,7 @@ function Router() {
   if (p.startsWith('/whatsapp')) return <WhatsApp />;
   if (p.startsWith('/calls')) return <Calls />;
   if (p.startsWith('/meetings')) return <Meetings />;
+  if (p.startsWith('/contacts')) return <Contacts />;
   if (p.startsWith('/quotes')) return <Quotes />;
   if (p.startsWith('/proposals')) return <Proposals />;
   if (p.startsWith('/rfps')) return <Rfps />;

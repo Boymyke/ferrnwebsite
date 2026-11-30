@@ -892,3 +892,8 @@ ul.plain, ol.plain { margin: 0; padding-left: 18px; display: grid; gap: 8px; } u
 .convo-body { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; margin-top: 6px; }
 .convo-body.clipped { max-height: 4.8em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
 .link-btn { background: none; border: 0; padding: 4px 0 0; color: var(--o); cursor: pointer; font: inherit; font-size: 13px; }
+
+/* Contacts (people met at events) */
+.text-danger { color: var(--red, #d93a2b); } .text-accent { color: var(--orange, #F94406); }
+.clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 340px; }
+.contact-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }

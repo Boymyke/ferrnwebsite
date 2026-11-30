@@ -136,6 +136,7 @@ const STATUS_TONE: Record<string, string> = {
   draft: 'default', sent: 'blue', accepted: 'green', declined: 'red', expired: 'red', scheduled: 'blue', done: 'green', no_show: 'red', cancelled: 'red',
   idea: 'default', in_review: 'orange', approved: 'purple', posted: 'green', failed: 'red', new: 'orange', in_progress: 'blue', paid: 'green', pending: 'orange',
   planned: 'default', ready: 'blue', live: 'green', paused: 'orange', ended: 'default',
+  'Keep warm': 'default', 'Became a lead': 'green', 'Not a fit': 'red',
 };
 export const Status = ({ s }: { s?: string | null }) => (s ? <Badge tone={STATUS_TONE[s] ?? 'default'}>{s.replace(/_/g, ' ')}</Badge> : null);
 
