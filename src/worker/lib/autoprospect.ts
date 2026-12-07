@@ -34,7 +34,7 @@ export type AutoConfig = {
 
 export const NICHE_QUERY: Record<string, string> = {
   clinic: 'private hospitals and clinics', dental: 'dental clinics', eye: 'eye clinics', fertility: 'fertility clinics', physio: 'physiotherapy clinics',
-  lab: 'diagnostic laboratories', school: 'private schools', logistics: 'logistics and freight companies', realestate: 'real estate developers and agencies',
+  lab: 'diagnostic laboratories', school: 'private schools', logistics: 'logistics and freight companies', realestate: 'real estate developers',
   shortlet: 'shortlet apartments', hospitality: 'hotels', solar: 'solar installation companies', ngo: 'NGOs and associations',
   ecommerce: 'fashion and beauty stores', professional: 'law firms and accounting firms',
   homecare: 'home care agencies', cleaning: 'commercial cleaning companies', construction: 'construction companies', church: 'churches',
@@ -51,7 +51,7 @@ export const NICHE_VARIANTS: Record<string, string[]> = {
   clinic: ['specialist hospitals', 'medical centres', 'maternity and children hospitals'],
   fertility: ['IVF centres', 'gynaecology and women\'s health clinics'],
   dental: ['orthodontists and dental implant clinics', 'dentists'],
-  realestate: ['property developers', 'estate surveyors and valuers', 'property management companies'],
+  realestate: ['property developers', 'off-plan estate developers', 'real estate development companies'],
   school: ['private secondary schools', 'montessori and nursery schools', 'international schools'],
   construction: ['building contractors', 'civil engineering contractors', 'architecture firms'],
   engineering: ['oil and gas servicing companies', 'electrical and mechanical engineering companies', 'marine and offshore services companies'],
@@ -151,18 +151,18 @@ const bigEnough = (niche: string, reviews = 0) => reviews >= (B2B.has(niche) ? 1
  * entry here is not searched abroad at all (a private school in London is not a Ferrn client). */
 export const ABROAD_QUERY: Record<string, string> = {
   logistics: 'cargo and shipping to Nigeria and Africa companies', professional: 'immigration law firms and accountants for small businesses',
-  realestate: 'independent property management companies', homecare: 'independent home care agencies',
+  realestate: 'property developers and home builders', homecare: 'independent home care agencies',
   staffing: 'healthcare staffing and nursing agencies',
   // kept for searches typed by hand in Studio; not in the default autopilot list
   ecommerce: 'African and Caribbean food and beauty stores', church: 'African churches', hospitality: 'Nigerian and African restaurants',
   events: 'Nigerian and African wedding caterers and event planners', travel: 'travel agencies for flights to Nigeria and Africa',
 };
 export const ABROAD_VARIANTS: Record<string, string[]> = {
-  logistics: ['African freight forwarders and shipping agents', 'barrel and container shipping to Africa'],
+  logistics: ['African freight forwarders and shipping agents', 'barrel and container shipping to Africa', 'freight forwarders', 'courier and parcel delivery companies'],
   professional: ['immigration lawyers', 'small business accountants and tax advisers'],
-  realestate: ['property management companies', 'independent letting agents'],
-  homecare: ['domiciliary care agencies', 'supported living providers'],
-  staffing: ['care staff recruitment agencies', 'nurse staffing agencies'],
+  realestate: ['new home builders', 'property development companies', 'residential developers'],
+  homecare: ['domiciliary care agencies', 'supported living providers', 'home health care agencies', 'non-medical home care companies'],
+  staffing: ['care staff recruitment agencies', 'nurse staffing agencies', 'nurse recruitment agencies', 'healthcare recruitment companies'],
   church: ['Nigerian churches', 'African charities and community organisations'],
   events: ['African event halls and banquet venues'], travel: ['African travel agents'], ecommerce: ['African grocery stores'],
 };
@@ -185,6 +185,17 @@ export const AREAS: Record<string, string[]> = {
   toronto: ['Brampton', 'Mississauga', 'Scarborough', 'Etobicoke', 'North York', 'Ajax'],
   calgary: ['Northeast Calgary', 'Airdrie', 'Edmonton'],
   dublin: ['Blanchardstown', 'Tallaght', 'Swords', 'Lucan'],
+  chicago: ['South Side Chicago', 'Evanston', 'Oak Park', 'Joliet'],
+  baltimore: ['Towson', 'Owings Mills', 'Randallstown', 'Columbia'],
+  philadelphia: ['Upper Darby', 'Cherry Hill', 'Camden'],
+  boston: ['Dorchester', 'Lowell', 'Worcester'],
+  minneapolis: ['Brooklyn Park', 'Saint Paul', 'Bloomington'],
+  charlotte: ['Concord', 'Gastonia'],
+  leeds: ['Bradford', 'Wakefield', 'Huddersfield'],
+  leicester: ['Loughborough'], nottingham: ['Derby'], sheffield: ['Rotherham', 'Doncaster'],
+  glasgow: ['Paisley', 'East Kilbride'], liverpool: ['Birkenhead', 'St Helens'],
+  edmonton: ['Mill Woods', 'St. Albert', 'Sherwood Park'], ottawa: ['Gatineau', 'Kanata'], winnipeg: ['St. Vital'],
+  cork: ['Ballincollig'],
 };
 
 export const DEFAULT_AUTO: AutoConfig = {

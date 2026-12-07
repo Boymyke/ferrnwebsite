@@ -54,7 +54,10 @@ export const CITY_COUNTRY: Record<string, string> = {
   lagos: 'Nigeria', abuja: 'Nigeria', 'port harcourt': 'Nigeria', ibadan: 'Nigeria', lekki: 'Nigeria', ikeja: 'Nigeria', 'victoria island': 'Nigeria', ikoyi: 'Nigeria', yaba: 'Nigeria', surulere: 'Nigeria',
   london: 'UK', manchester: 'UK', birmingham: 'UK', leeds: 'UK', liverpool: 'UK', glasgow: 'UK', edinburgh: 'UK', bristol: 'UK',
   houston: 'USA', atlanta: 'USA', dallas: 'USA', 'new york': 'USA', chicago: 'USA', 'washington dc': 'USA', maryland: 'USA', miami: 'USA', 'los angeles': 'USA',
-  toronto: 'Canada', calgary: 'Canada', vancouver: 'Canada', ottawa: 'Canada',
+  baltimore: 'USA', philadelphia: 'USA', boston: 'USA', minneapolis: 'USA', charlotte: 'USA', columbus: 'USA', raleigh: 'USA', newark: 'USA', 'silver spring': 'USA',
+  leicester: 'UK', nottingham: 'UK', sheffield: 'UK', luton: 'UK', reading: 'UK', coventry: 'UK', northampton: 'UK', milton: 'UK', 'milton keynes': 'UK', cardiff: 'UK', newcastle: 'UK',
+  toronto: 'Canada', calgary: 'Canada', vancouver: 'Canada', ottawa: 'Canada', edmonton: 'Canada', winnipeg: 'Canada', montreal: 'Canada', hamilton: 'Canada',
+  cork: 'Ireland', galway: 'Ireland', limerick: 'Ireland',
   dubai: 'UAE', dublin: 'Ireland', amsterdam: 'Netherlands', accra: 'Ghana', nairobi: 'Kenya', johannesburg: 'South Africa',
 };
 export const LAGOS_AND_ABROAD = ['Lagos', 'London', 'Manchester', 'Birmingham', 'Houston', 'Dallas', 'Atlanta', 'New York', 'Washington DC', 'Toronto', 'Calgary', 'Dublin', 'Dubai'];
