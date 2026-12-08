@@ -226,12 +226,15 @@ export function pairsOf(cfg: Pick<AutoConfig, 'niches' | 'cities'>): { ng: Pair[
   }
   return { ng, abroad };
 }
-/** The pair for step `s`: even steps Lagos, odd steps abroad (whichever exists). */
-const pairAt = (p: { ng: Pair[]; abroad: Pair[] }, s: number): Pair | null => {
-  const lists = [p.ng, p.abroad].filter((l) => l.length);
-  if (!lists.length) return null;
-  const list = lists[s % lists.length];
-  return list[Math.floor(s / lists.length) % list.length];
+/** The pair for step `s`: abroad is the focus (8 Dec 2026), so two searches in three go abroad and one to
+ *  Nigeria (whichever exists). */
+export const pairAt = (p: { ng: Pair[]; abroad: Pair[] }, s: number): Pair | null => {
+  if (!p.ng.length && !p.abroad.length) return null;
+  if (!p.ng.length) return p.abroad[s % p.abroad.length];
+  if (!p.abroad.length) return p.ng[s % p.ng.length];
+  const round = Math.floor(s / 3), slot = s % 3;
+  if (slot === 0) return p.ng[round % p.ng.length];
+  return p.abroad[(round * 2 + slot - 1) % p.abroad.length];
 };
 
 /** The words for visit number `visit` to a pair: walks every area × wording combination before repeating. */
@@ -325,7 +328,8 @@ export async function runAutoProspect(env: Bindings, opts: { force?: boolean; by
       // Web-app fit: where this niche runs on a portal, a missing one is extra detail for the message.
       const key = nicheKey(niche);
       if (WEBAPP_PITCH[key]) for (const g of x.appGaps ?? []) if (!needs.includes(g)) { needs.push(g); x.reasons.unshift(g); x.score = Math.min(100, x.score + 6); }
-      if (needs.length < (nigeria ? 1 : 2)) continue;
+      // One clear problem is enough (8 Dec 2026: asking for two abroad let almost nothing through).
+      if (needs.length < 1) continue;
       // Size: only businesses big enough to pay for a web app.
       if (!bigEnough(key, x.reviews)) continue;
       if (x.score < cfg.minScore) continue;
