@@ -41,7 +41,7 @@ const METHOD_KEYS: Record<string, string[]> = {
 function cleanMethod(b: Record<string, any>, before?: Record<string, any>) {
   const type = (Object.keys(METHOD_KEYS).includes(b.type) ? b.type : before?.type ?? 'ng_bank') as string;
   const curList = (Array.isArray(b.currencies) ? b.currencies : String(b.currencies ?? before?.currencies ?? 'NGN').split(','))
-    .map((x: string) => String(x).trim().toUpperCase()).filter((x: string) => (CURRENCIES as string[]).includes(x));
+    .map((x: string) => String(x).trim().toUpperCase()).filter((x: string) => [...CURRENCIES, 'EUR'].includes(x)); // EUR: a euro account can be shared, though invoices are NGN/USD/GBP
   const srcDetails = b.details ?? parseJson(before?.details_json, {});
   const details: Record<string, string> = {};
   for (const k of METHOD_KEYS[type]) if (srcDetails?.[k]) details[k] = clamp(srcDetails[k], k === 'instructions' ? 2000 : 300);

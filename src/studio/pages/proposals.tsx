@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ago, api, can, fmtDate, list, money } from '../api';
 import { fromZip, normalise, findEntry, type Picked } from './demos';
+import { SharePayment } from './pay-share';
 import { Badge, Card, copy, Drawer, Empty, ErrorNote, History, Loading, Page, Tabs, useData, useRoute, useToast, useUser, waLink, Pager, usePaged } from '../ui';
 
 /* ── types & maths (mirrors src/worker/lib/docs.ts) ── */
@@ -704,6 +705,7 @@ function MethodsTab() {
   const toast = useToast();
   const { data, loading, error, reload } = useData(() => api('/proposals/methods'));
   const [edit, setEdit] = useState<any>(null);
+  const [share, setShare] = useState<any>(null);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorNote error={error} />;
   const rows: any[] = data.rows;
@@ -734,20 +736,24 @@ function MethodsTab() {
                     {summary ? <div className="small">{summary}</div> : null}
                   </div>
                 </div>
-                {editable ? (
-                  <div className="row-actions">
+                <div className="row-actions">
+                  {m.type !== 'paystack' ? <button className="btn sm primary" onClick={() => setShare(m)}><Send {...I} />Share</button> : null}
+                  {editable ? (<>
                     <button className="icon" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp {...I} /></button>
                     <button className="icon" title="Move down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown {...I} /></button>
                     <button className="btn sm ghost" onClick={async () => { try { await api(`/proposals/methods/${m.id}`, { method: 'PATCH', body: { enabled: !m.enabled } }); reload(); } catch (x: any) { toast(x.message, 'err'); } }}>{m.enabled ? 'Disable' : 'Enable'}</button>
                     <button className="btn sm ghost" onClick={() => setEdit({ ...m, currencies: m.currencies.split(','), details: d })}><Pencil {...I} />Edit</button>
                     <button className="icon" title="Delete" onClick={async () => { if (!confirm(`Remove “${m.label}”?`)) return; try { await api(`/proposals/methods/${m.id}`, { method: 'DELETE' }); reload(); } catch (x: any) { toast(x.message, 'err'); } }}><Trash2 {...I} /></button>
-                  </div>
-                ) : null}
+                  </>) : null}
+                </div>
               </div>
             );
           })}
         </div>
       )}
+      <Drawer open={!!share} onClose={() => setShare(null)} title={share ? `Share ${share.label}` : 'Share'} wide>
+        {share ? <SharePayment key={share.id} method={share} /> : null}
+      </Drawer>
       <Drawer open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Edit ${edit.label}` : 'Add payment method'}>
         {edit ? <MethodForm value={edit} onDone={() => { setEdit(null); reload(); }} /> : null}
       </Drawer>
@@ -769,7 +775,7 @@ function MethodForm({ value, onDone }: { value: any; onDone: () => void }) {
           </select></label>
         <label className="field wide"><span>Label clients see</span><input value={m.label} onChange={(e) => setM({ ...m, label: e.target.value })} placeholder={m.type === 'intl_bank' ? 'e.g. USD account (Grey)' : 'e.g. GTBank — Naira account'} /></label>
         <div className="field wide"><span>Currencies</span>
-          <div className="row gap">{['NGN', 'USD', 'GBP'].filter((c) => m.type !== 'paystack' || c !== 'GBP').map((c) => (
+          <div className="row gap">{['NGN', 'USD', 'GBP', 'EUR'].filter((c) => m.type !== 'paystack' || (c !== 'GBP' && c !== 'EUR')).map((c) => (
             <label key={c} className="pp-check"><input type="checkbox" checked={m.currencies.includes(c)} onChange={() => toggleCur(c)} /> {c}</label>
           ))}</div>
         </div>

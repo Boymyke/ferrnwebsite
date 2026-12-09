@@ -914,3 +914,15 @@ ul.plain, ol.plain { margin: 0; padding-left: 18px; display: grid; gap: 8px; } u
 .touch-meta { font-size: 13px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .touch-meta .link-btn { margin-left: auto; font-size: 12px; }
 @media (max-width: 640px) { .touch-grid { grid-template-columns: 1fr; } }
+/* share payment details */
+.pay-amount { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.pay-amount b { display: grid; place-items: center; padding: 0 12px; background: var(--panel2); border-right: 1px solid var(--line); font-weight: 600; }
+.pay-amount select { border: 0; border-right: 1px solid var(--line); border-radius: 0; width: auto; background: var(--panel2); }
+.pay-amount input { border: 0; border-radius: 0; flex: 1; min-width: 0; }
+.pay-share-group h4 { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.pay-share-group .btn { text-decoration: none; }
+.pay-share-preview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pay-share-preview img { width: 100%; border-radius: 8px; border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+.pay-share-preview pre { margin: 0; white-space: pre-wrap; font-family: var(--font); font-size: 13px; line-height: 1.55; padding: 14px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+@media (max-width: 720px) { .pay-share-preview { grid-template-columns: 1fr; } }
+.row.gap.wrap { flex-wrap: wrap; }
