@@ -76,13 +76,20 @@ export async function searchOsm(niche: string, city: string): Promise<Prospect[]
   const tags = OSM_TAGS[niche];
   if (!c || !tags) return [];
   const d = 0.3, bbox = `${c[0] - d},${c[1] - d},${c[0] + d},${c[1] + d}`;
-  const q = `[out:json][timeout:25];(${tags.map((t) => `nwr[${t}]["website"](${bbox});nwr[${t}]["contact:website"](${bbox});`).join('')});out center tags 120;`;
-  const res = await fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'FerrnLeadCheck/1.0 (+https://www.ferrnagency.com)' },
-    body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(30000),
-  });
-  if (!res.ok) throw new Error(`OpenStreetMap error ${res.status}`);
-  const data = (await res.json()) as any;
+  const q = `[out:json][timeout:20];(${tags.map((t) => `nwr[${t}]["website"](${bbox});nwr[${t}]["contact:website"](${bbox});`).join('')});out center tags 120;`;
+  // The public Overpass servers are often busy: try the main one, then two mirrors.
+  let data: any = null, last = '';
+  for (const host of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) {
+    try {
+      const res = await fetch(host, {
+        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'FerrnLeadCheck/1.0 (+https://www.ferrnagency.com)' },
+        body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(25000),
+      });
+      if (res.ok) { data = await res.json(); break; }
+      last = `OpenStreetMap error ${res.status}`;
+    } catch (e: any) { last = `OpenStreetMap: ${e?.message ?? e}`; }
+  }
+  if (!data) throw new Error(last || 'OpenStreetMap did not answer');
   const seen = new Set<string>();
   const out: Prospect[] = [];
   for (const el of data.elements ?? []) {
