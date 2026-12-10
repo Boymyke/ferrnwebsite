@@ -543,4 +543,26 @@ console.log('18. Studio cold-call list: never emailed, never re-added');
   ok(/Spry Nigeria Limited \| spry\.com\.ng \| wandea@spry\.com\.ng \| 2349099369377 \| - \| - \| Cold call \(do not email\)/.test(br) && /Dayplus Limited \|  \|  \| 08020722022/.test(br), 'the brief lists them under ALL LEADS for de-duplication');
 }
 
+console.log('19. Studio AI writer: addOutreach queues each lead\'s own sequence once');
+{
+  const E = makeEnv({ now: '2026-12-10T09:00:00+01:00' });
+  E.ctx.setup(); E.set('HOLD_MINUTES', '0');
+  E.ctx.dashAction('addLeads', { leads: [{ id: 'L-old1', company: 'Old Haulage', email: 'ops@oldhaul.co.uk', city: 'Leeds', tier: 'B' }] });
+  E.dropFile('w.json', { messages: [{ lead_id: 'L-old1', step: 0, subject: 'x', body: 'Hi' }] }); E.ctx.tick();
+  E.ctx.dashAction('doNotEmail', { items: [{ company: 'Blocked Care', email: 'no@blocked.com' }] });
+  const seq = (b) => [{ step: 0, subject: 'rota for ' + b, body: 'Hi Sam,\n\nShifts on phones.\n\nWant a short demo?', variant: 'ai1' }, { step: 1, body: 'Second feature.', delay_days: 4 }, { step: 2, body: 'Close the loop.', delay_days: 9 }];
+  const r = E.ctx.dashAction('addOutreach', { items: [
+    { lead: { id: 'L-new1', company: 'Bright Care', email: 'hello@brightcare.com', city: 'Baltimore', tier: 'B', website: 'brightcare.com' }, messages: seq('bright care'), update: { pitch: 'Staff rota app', contact_name: 'Sam', append_note: 'AI research: shifts by phone' } },
+    { lead: { id: 'L-old1', company: 'Old Haulage', email: 'ops@oldhaul.co.uk' }, messages: seq('old') },
+    { lead: { id: 'L-blk1', company: 'Blocked Care', email: 'no@blocked.com' }, messages: seq('blocked') },
+    { lead: { id: 'bad id', company: 'X' }, messages: seq('x') }] });
+  ok(r.result['L-new1'] === 'queued' && r.result['L-old1'] === 'already' && r.result['L-blk1'] === 'dropped' && !('bad id' in r.result), 'new lead queued, existing first email left alone, suppressed dropped: ' + JSON.stringify(r.result));
+  const L = E.rows('Leads').find(l => l.id === 'L-new1');
+  ok(L && L.status === 'Queued' && L.pitch === 'Staff rota app' && L.contact_name === 'Sam' && /AI research/.test(L.notes), 'the lead keeps its Studio id and gets the research');
+  const ms = E.rows('Messages').filter(m => m.lead_id === 'L-new1');
+  ok(ms.length === 3 && ms.map(m => String(m.step)).join() === '0,1,2' && ms[0].status === 'queued', 'three steps queued');
+  const again = E.ctx.dashAction('addOutreach', { items: [{ lead: { id: 'L-new1', company: 'Bright Care' }, messages: seq('bright') }] });
+  ok(again.result['L-new1'] === 'already' && E.rows('Messages').filter(m => m.lead_id === 'L-new1').length === 3, 'sending the same lead twice does not double the emails');
+}
+
 console.log(`\nALL ${passed} CHECKS PASSED`);

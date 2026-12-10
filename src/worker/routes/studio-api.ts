@@ -13,6 +13,8 @@ import { fromOf } from '../lib/email';
 import { searchPlaces } from '../lib/maps';
 import { getAuto, NICHE_QUERY, pairsOf, runAutoProspect, saveAuto, searchAllowance, LAGOS_AND_ABROAD, type AutoConfig } from '../lib/autoprospect';
 import { enrichProspects, placeQuery } from '../lib/maps';
+import { getWriter, runAiWriter, saveWriter, writeFor, writerStats } from '../lib/ai-writer';
+import { SERPER_KEY, serperKey, testSerperKey } from '../lib/sources';
 import { CORE_FLOW, NICHE_PRODUCT, NICHE_QUESTIONS, OBJECTIONS, nicheKey } from '../content/meeting-playbook';
 import { quoteTotals, type QuoteItem } from '../views/quote';
 import { NOVEMBER_CALENDAR } from '../content/november-calendar';
@@ -192,6 +194,63 @@ studio.get('/prospects/auto', async (c): Promise<Response> => {
   const today = new Date().toISOString().slice(0, 10);
   const plan = { lagos: pairs.ng.length, abroad: pairs.abroad.length, perDay: allow?.perDay ?? null, mapsLeft: allow?.left ?? null, mapsLimit: allow?.limit ?? null, searchedToday: cfg.day?.date === today ? cfg.day.searches : 0 };
   return c.json({ ok: true, config: cfg, plan, niches: Object.keys(NICHE_QUERY), cities: LAGOS_AND_ABROAD, hasKey: !!c.env.GOOGLE_MAPS_API_KEY, recent, byDay });
+});
+/* ── AI writer + lead sources (10 Dec 2026) ── */
+studio.get('/ai-writer', async (c): Promise<Response> => {
+  const cfg = await getWriter(c.env);
+  const auto = await getAuto(c.env);
+  const today = new Date().toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const key = await serperKey(c.env);
+  const day = auto.day?.date === today ? auto.day : { searches: 0, serper: 0, osm: 0 };
+  const sent = await first<{ first: number; follow: number }>(c.env.DB, `SELECT SUM(CASE WHEN kind = 'first_email' THEN 1 ELSE 0 END) AS first, SUM(CASE WHEN kind = 'follow_up' THEN 1 ELSE 0 END) AS follow
+    FROM email_log WHERE source = 'outreach' AND status = 'sent' AND sent_at >= ?`, new Date(Date.now() - (Date.now() + 3600_000) % 86400_000).toISOString());
+  return c.json({ ok: true, config: cfg, stats: await writerStats(c.env),
+    sources: { maps: day.searches ?? 0, serper: day.serper ?? 0, osm: day.osm ?? 0, serperPerDay: auto.serperPerDay ?? 80, osmPerDay: auto.osmPerDay ?? 24,
+      serperSet: !!key, serperHint: key ? `••••${key.slice(-4)}` : '', serperMonth: Number((await c.env.CACHE.get(`serper:calls:${month}`)) ?? 0) },
+    sentToday: { first: sent?.first ?? 0, follow: sent?.follow ?? 0 } });
+});
+studio.put('/ai-writer', async (c): Promise<Response> => {
+  const u = c.get('user')!;
+  if (!can(u, 'admin')) return c.json({ ok: false, error: 'Only admins change the AI writer.' }, 403);
+  const b = (await c.req.json().catch(() => ({}))) as Partial<{ enabled: boolean; perDay: number; serperPerDay: number }>;
+  const cur = await getWriter(c.env);
+  const next = { ...cur, enabled: b.enabled ?? cur.enabled, perDay: Math.max(1, Math.min(150, Number(b.perDay ?? cur.perDay) || cur.perDay)) };
+  await saveWriter(c.env, next, u.name);
+  if (b.serperPerDay !== undefined) { const a = await getAuto(c.env); a.serperPerDay = Math.max(0, Math.min(300, Number(b.serperPerDay) || 0)); await saveAuto(c.env, a, u.name); }
+  await audit(c, 'settings', 'aiwriter', 'update', `${u.name} ${next.enabled ? 'set' : 'paused'} the AI writer (${next.perDay} emails a day)`);
+  return c.json({ ok: true, config: next });
+});
+studio.put('/serper-key', async (c): Promise<Response> => {
+  const u = c.get('user')!;
+  if (!can(u, 'admin')) return c.json({ ok: false, error: 'Only admins add keys.' }, 403);
+  const b = (await c.req.json().catch(() => ({}))) as { key?: string };
+  const key = String(b.key ?? '').trim();
+  if (!key) { await c.env.CACHE.delete(SERPER_KEY); await audit(c, 'settings', 'serper', 'delete', `${u.name} removed the Serper key`); return c.json({ ok: true, set: false }); }
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) return c.json({ ok: false, error: 'That does not look like a Serper API key.' }, 400);
+  const err = await testSerperKey(key);
+  if (err) return c.json({ ok: false, error: err }, 400);
+  await c.env.CACHE.put(SERPER_KEY, key);
+  await audit(c, 'settings', 'serper', 'update', `${u.name} added a Serper key (••••${key.slice(-4)})`);
+  return c.json({ ok: true, set: true, hint: `••••${key.slice(-4)}` });
+});
+/** Writes the emails for one lead without sending or queueing anything (to check the AI's work). */
+studio.post('/ai-writer/preview', async (c): Promise<Response> => {
+  const u = c.get('user')!;
+  if (!can(u, 'sales')) return c.json({ ok: false, error: 'No access' }, 403);
+  const b = (await c.req.json().catch(() => ({}))) as { lead_id?: string };
+  const L = await first<any>(c.env.DB, 'SELECT id, created, niche, company, website, email, phone, city, country, tier, score, gaps, pitch, source, notes FROM leads WHERE id = ?', String(b.lead_id ?? ''));
+  if (!L) return c.json({ ok: false, error: 'Lead not found' }, 404);
+  if (!L.website) return c.json({ ok: false, error: 'This lead has no website to read.' }, 400);
+  const r = await writeFor(c.env, L);
+  return c.json({ ok: true, outcome: r.outcome, subject: r.written?.subject, bodies: r.written?.bodies, draft: r.written?.draft, problems: r.written?.problems });
+});
+studio.post('/ai-writer/run', async (c): Promise<Response> => {
+  const u = c.get('user')!;
+  if (!can(u, 'admin')) return c.json({ ok: false, error: 'Only admins run the AI writer by hand.' }, 403);
+  const b = (await c.req.json().catch(() => ({}))) as { limit?: number };
+  const r = await runAiWriter(c.env, { force: true, limit: Math.max(1, Math.min(6, Number(b.limit) || 3)) });
+  return c.json({ ok: true, result: r });
 });
 /* Portfolio covers: capture a live site's homepage after it has fully loaded (preloaders finished) and keep it in R2. */
 /** Retakes the screenshot of a live concept (used in "I redesigned your homepage" emails). */

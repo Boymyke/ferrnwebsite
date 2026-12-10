@@ -108,9 +108,21 @@ export async function searchPlaces(env: Bindings, query: string, pageToken?: str
   });
   if (!res.ok) throw new Error(`Google Places error ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = (await res.json()) as any;
-  const results: Prospect[] = (data.places ?? []).map((p: any) => {
+  const results: Prospect[] = (data.places ?? []).map((p: any) => listingToProspect({
+    id: p.id, name: p.displayName?.text ?? '', address: p.formattedAddress ?? '', phone: p.internationalPhoneNumber ?? p.nationalPhoneNumber,
+    website: p.websiteUri, rating: p.rating, reviews: p.userRatingCount, maps_url: p.googleMapsUri, status: p.businessStatus,
+  }));
+  results.sort((a, b) => b.score - a.score);
+  return { results, next: data.nextPageToken };
+}
+
+/** One business listing (Google Maps, Serper or OpenStreetMap) scored the same way: can they pay, do they need us. */
+export function listingToProspect(x: { id: string; name: string; address?: string; phone?: string; website?: string; rating?: number; reviews?: number; maps_url?: string; status?: string }): Prospect {
+  {
+    const p = { userRatingCount: x.reviews, websiteUri: x.website, rating: x.rating, displayName: { text: x.name } };
     const reasons: string[] = []; const needs: string[] = [];
     const n = p.userRatingCount ?? 0;
+    const known = x.reviews !== undefined; // OpenStreetMap has no reviews: size is judged from the website instead
     let score = 30;
     const social = p.websiteUri && /facebook|instagram|linktr|wa\.me|business\.site|sites\.google|wixsite|godaddysites|weebly|wordpress\.com|blogspot/i.test(p.websiteUri);
     // Need: what is visibly wrong with how they show up online.
@@ -120,19 +132,17 @@ export async function searchPlaces(env: Bindings, query: string, pageToken?: str
     // Budget: an established, busy business can pay for a proper build. Tiny or brand-new ones rarely can.
     if (n >= 150) { score += 16; reasons.push(`Established (${n} Google reviews)`); }
     else if (n >= 40) { score += 10; reasons.push(`Active business (${n} Google reviews)`); }
-    else if (n < 10) { score -= 10; reasons.push('Very few Google reviews (small or new)'); }
+    else if (known && n < 10) { score -= 10; reasons.push('Very few Google reviews (small or new)'); }
     if ((p.rating ?? 5) < 3.6 && n >= 20) { score -= 6; reasons.push('Low rating'); }
     let skip = chainReason(p.displayName?.text ?? '', p.websiteUri) ?? undefined;
     if (!skip && n > 4000) skip = 'Too large (national brand)';
     return {
-      place_id: p.id, name: p.displayName?.text ?? '', address: p.formattedAddress ?? '',
-      phone: p.internationalPhoneNumber ?? p.nationalPhoneNumber, website: p.websiteUri, rating: p.rating,
-      reviews: p.userRatingCount, maps_url: p.googleMapsUri, status: p.businessStatus,
+      place_id: x.id, name: x.name, address: x.address ?? '',
+      phone: x.phone, website: x.website, rating: x.rating,
+      reviews: x.reviews, maps_url: x.maps_url, status: x.status,
       score: skip ? Math.min(20, score) : Math.max(0, Math.min(100, score)), reasons: [...(skip ? [`Not a fit: ${skip}`] : []), ...needs, ...reasons], needs, siteIssues, skip,
     };
-  });
-  results.sort((a, b) => b.score - a.score);
-  return { results, next: data.nextPageToken };
+  }
 }
 
 /* ── reading their website: published emails + visible gaps ── */
@@ -140,7 +150,7 @@ const FREE_MAIL = /@(gmail|yahoo|ymail|hotmail|outlook|live|aol|icloud|protonmai
 const JUNK_MAIL = /(example\.|domain\.|yourdomain|email\.com$|sentry|wixpress|godaddy|cloudflare|\.(png|jpe?g|gif|svg|webp|css|js)$|@\dx\.|^(no-?reply|donotreply|privacy|abuse|postmaster|webmaster)@|u00[0-9a-f]{2})/i;
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
 
-async function getText(url: string, ms: number): Promise<{ html: string; finalUrl: string } | null> {
+export async function getText(url: string, ms: number): Promise<{ html: string; finalUrl: string } | null> {
   try {
     const r = await fetch(url, {
       redirect: 'follow', signal: AbortSignal.timeout(ms),

@@ -18,6 +18,7 @@ import { proposalPages } from './routes/proposal-pages';
 import { voiceApi, voicePage } from './routes/voice';
 import { conceptAi } from './routes/concept-ai';
 import { pushPendingToEngine, runAutoProspect } from './lib/autoprospect';
+import { runAiWriter } from './lib/ai-writer';
 import { syncPreviews } from './lib/engine';
 import { analyticsCollect, analyticsStudio, pruneAnalytics } from './routes/analytics';
 import proposalsApi from './routes/proposals';
@@ -194,6 +195,7 @@ export default {
       try { await processQueue(env); } catch (e) { console.warn('whatsapp queue failed', e); }
       try { await runAutoProspect(env); } catch (e) { console.warn('autoprospect failed', e); }
       try { await pushPendingToEngine(env); } catch (e) { console.warn('autopilot → engine push failed', e); }
+      try { await runAiWriter(env); } catch (e) { console.warn('AI writer failed', e); }
       try { await syncPreviews(env); } catch (e) { console.warn('preview sync failed', e); }
       try { await pruneAnalytics(env); } catch (e) { console.warn('analytics prune failed', e); }
       try { await syncEmailStatus(env); } catch (e) { console.warn('email status sync failed', e); }

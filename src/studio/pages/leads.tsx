@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ago, api, can, create, fmtDate, list, ngn, remove, update } from '../api';
 import { Badge, Card, Drawer, EditedBy, Empty, ErrorNote, Fields, History, Loading, Page, Status, Tabs, useData, useRoute, useToast, useUser, waLink, type FieldDef, Pager, usePaged } from '../ui';
+import { AiWriterCard } from './ai-writer';
 import { Bot, CalendarPlus, PhoneCall, Handshake, ExternalLink, Globe, Hand, MailOpen, MessageCircle, Radar, SearchX, Trash2, UserPlus, Workflow, MapPin, Play, Sparkles, Zap, Plus, X as XIcon } from 'lucide-react';
 
 /** Where a lead came from, as an icon chip. */
@@ -248,8 +249,9 @@ export function Prospect() {
     try { const r = await api('/prospects/add', { body: { niche, city, items } }); toast(`${r.added} leads added`); setPicked({}); search(); } catch (x: any) { toast(x.message, 'err'); }
   };
   return (
-    <Page title="Find leads" sub="Leads are found for you: the autopilot searches Google Maps every few minutes, scores each business and adds the best ones to Leads → Found by us. You can still search by hand below.">
+    <Page title="Find leads" sub="Leads are found for you: the autopilot searches Google Maps, Serper and OpenStreetMap every few minutes, and the AI writer researches each company and writes its emails. You can still search by hand below.">
       <Autopilot />
+      <AiWriterCard />
       <Card title="Search by hand">
         <div className="toolbar">
           <select value={niche} onChange={(e) => setNiche(e.target.value)}>{Object.keys(NICHE_QUERY).map((n) => <option key={n} value={n}>{n}</option>)}</select>

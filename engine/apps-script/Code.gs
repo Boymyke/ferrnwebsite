@@ -337,6 +337,30 @@ function processBatch_(data) {
   return 'leads +' + added + ' (dups ' + dups + '), updates ' + upd + ', messages +' + msgs + (data.message_updates ? ', message edits ' + msgUpd : '') + (data.previews ? ', previews +' + previewsAdded : '') + (data.rfps ? ', rfps +' + rfpAdded : '') + (data.rfp_updates ? ', rfp updates ' + rfpUpd : '') + (data.interactions ? ', interactions +' + intAdded : '');
 }
 
+/** The Studio AI writer's hand-off: each item is { lead, messages, update }. A lead the engine does not have yet is
+ *  added (keeping its Studio id); a lead that already has a first email is left alone. Returns { summary, result }
+ *  where result[id] is queued, already or dropped (duplicate, suppressed or closed). */
+function addOutreach_(p) {
+  var items = (p.items || []).slice(0, 25);
+  var lT = table_('Leads'), byId = indexBy_(lT.rows, 'id');
+  var firstOf = function () { var f = {}; table_('Messages').rows.forEach(function (m) { if (String(m.step) === '0') f[m.lead_id] = true; }); return f; };
+  var had = firstOf(), result = {}, batch = { leads: [], messages: [], lead_updates: [] };
+  items.forEach(function (it) {
+    var L = (it && it.lead) || {}, id = String(L.id || '');
+    if (!/^L-[A-Za-z0-9-]{4,24}$/.test(id)) return;
+    if (had[id]) { result[id] = 'already'; return; }
+    if (!byId[id]) batch.leads.push(L);
+    (it.messages || []).slice(0, 4).forEach(function (m) { var c = {}; Object.keys(m).forEach(function (k) { c[k] = m[k]; }); c.lead_id = id; delete c.lead_key; batch.messages.push(c); });
+    if (it.update) { var u = {}; Object.keys(it.update).forEach(function (k) { u[k] = it.update[k]; }); u.id = id; batch.lead_updates.push(u); }
+    result[id] = 'pending';
+  });
+  var summary = (batch.leads.length || batch.messages.length) ? processBatch_(batch) : 'nothing new';
+  var now = firstOf();
+  Object.keys(result).forEach(function (id) { if (result[id] === 'pending') result[id] = now[id] ? 'queued' : 'dropped'; });
+  log_('info', 'ai-writer', summary);
+  return { summary: summary, result: result };
+}
+
 // ───────────────────────────── Interactions ─────────────────────────────
 // Comment drafts for other people's public posts, found by the morning routine. The Ferrn site files them in
 // Studio › Interactions (from getDashboardData). Nothing here posts anything: Michael posts by hand.
@@ -1366,6 +1390,9 @@ function dashAction(action, p) {
         }
       }
       break;
+    case 'addOutreach':
+      // From the Studio AI writer (10 Dec 2026): researched leads with their own email sequence. Returns per-lead results.
+      return addOutreach_(p);
     case 'addLeads':
       // From the Studio autopilot: leads with a published email, ready for the morning routine to write to.
       return processBatch_({ leads: (p.leads || []).slice(0, 50) });

@@ -926,3 +926,18 @@ ul.plain, ol.plain { margin: 0; padding-left: 18px; display: grid; gap: 8px; } u
 .pay-share-preview pre { margin: 0; white-space: pre-wrap; font-family: var(--font); font-size: 13px; line-height: 1.55; padding: 14px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
 @media (max-width: 720px) { .pay-share-preview { grid-template-columns: 1fr; } }
 .row.gap.wrap { flex-wrap: wrap; }
+/* AI writer card */
+.aiw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.aiw-stats > div { padding: 12px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 2px; }
+.aiw-stats b { font-size: 22px; font-weight: 600; }
+.aiw-stats span { font-size: 13px; }
+.aiw-stats em { font-style: normal; font-size: 12px; color: var(--muted); }
+.aiw-settings { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+.aiw-settings .field em { display: block; margin-top: 6px; font-style: normal; }
+.aiw-settings .row input { flex: 1; min-width: 0; }
+.aiw-recent { display: flex; flex-direction: column; gap: 6px; }
+.aiw-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.aiw-row:hover { border-color: var(--o, #ff4100); }
+.aiw-row svg { vertical-align: -2px; }
+.aiw-body { margin: 6px 0 0; white-space: pre-wrap; font-family: var(--font); font-size: 13px; line-height: 1.55; padding: 10px; border-radius: 8px; background: var(--panel2); }
+@media (max-width: 760px) { .aiw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aiw-settings { grid-template-columns: 1fr; } }

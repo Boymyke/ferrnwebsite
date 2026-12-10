@@ -18,6 +18,7 @@ import type { Bindings } from './env';
 import { all, first, getSetting, newId, run, setSetting } from './db';
 import { countryOf, enrichProspects, isNigerian, LAGOS_AND_ABROAD, mapsBudget, placeQuery, searchPlaces } from './maps';
 import { engineCall, engineConfigured } from './engine';
+import { osmNiche, searchOsm, searchSerper, serperKey } from './sources';
 
 export type AutoConfig = {
   enabled: boolean;
@@ -28,8 +29,11 @@ export type AutoConfig = {
   whatsappShare: number;     // max % of the daily cap that may be phone-only (Nigeria only)
   cursor?: number;           // which pair runs next
   visits?: Record<string, number>;               // per "niche|city": how many times it has been searched (picks area + wording)
-  day?: { date: string; searches: number };      // Google Maps searches used today
-  lastRun?: { at: string; query: string; added: number; seen: number; fresh?: number; emails?: number; error?: string };
+  day?: { date: string; searches: number; serper?: number; osm?: number }; // searches used today, per source
+  serperPerDay?: number;     // Serper searches a day once the Google Maps allowance is used (default 80)
+  osmPerDay?: number;        // OpenStreetMap searches a day (default 24)
+  osmDone?: string[];        // niche|city pairs already taken from OpenStreetMap (each is a one-off pool)
+  lastRun?: { at: string; query: string; added: number; seen: number; fresh?: number; emails?: number; error?: string; source?: string };
 };
 
 export const NICHE_QUERY: Record<string, string> = {
@@ -263,7 +267,6 @@ export async function searchAllowance(env: Bindings, now = new Date()) {
 export async function runAutoProspect(env: Bindings, opts: { force?: boolean; by?: string } = {}) {
   const cfg = await getAuto(env);
   if (!opts.force && !cfg.enabled) return { skipped: 'off' };
-  if (!env.GOOGLE_MAPS_API_KEY) return { skipped: 'no GOOGLE_MAPS_API_KEY' };
   const pairs = pairsOf(cfg);
   if (!pairs.ng.length && !pairs.abroad.length) return { skipped: 'no niches or cities' };
 
@@ -273,33 +276,51 @@ export async function runAutoProspect(env: Bindings, opts: { force?: boolean; by
   const room = Math.max(0, cfg.dailyCap - (counts?.n ?? 0));
   const waRoom = Math.max(0, Math.floor((cfg.dailyCap * (cfg.whatsappShare ?? 20)) / 100) - (counts?.wa ?? 0));
   if (!room && !opts.force) return { skipped: 'daily cap reached' };
-  // Stay inside the month's free Google Maps allowance: a fixed number of searches a day.
-  const day = cfg.day?.date === today ? cfg.day : { date: today, searches: 0 };
-  if (!opts.force) {
-    const allow = await searchAllowance(env);
-    if (day.searches >= allow.perDay) return { skipped: allow.left ? 'today\'s searches are used' : 'Google Maps allowance for the month is used' };
-  }
+  // Which source this run uses: Google Maps while today's share of the free allowance lasts, then Serper (if Michael
+  // added a key), then OpenStreetMap (free). One search per run; the 10-minute cron spreads them over the day.
+  const day = cfg.day?.date === today ? { ...cfg.day } : { date: today, searches: 0, serper: 0, osm: 0 };
+  const allow = await searchAllowance(env);
+  const sKey = await serperKey(env);
+  const osmDone = new Set(cfg.osmDone ?? []);
+  const osmLeft = (p: Pair) => osmNiche(nicheKey(p[0])) && !osmDone.has(`${nicheKey(p[0])}|${p[1]}`);
+  let source: 'maps' | 'serper' | 'osm' | null = null;
+  if (opts.force) source = sKey ? 'serper' : env.GOOGLE_MAPS_API_KEY ? 'maps' : 'osm';
+  else if (env.GOOGLE_MAPS_API_KEY && day.searches < allow.perDay) source = 'maps';
+  else if (sKey && (day.serper ?? 0) < (cfg.serperPerDay ?? 80)) source = 'serper';
+  else if ((day.osm ?? 0) < (cfg.osmPerDay ?? 24)) source = 'osm';
+  if (!source) return { skipped: 'today\'s searches are used' };
   // Next pair that has not been searched today (a pair is searched at most once a day unless forced).
   let step = cfg.cursor ?? 0, pair: Pair | null = null, doneKey = '';
-  for (let tries = 0; tries < 8; tries++, step++) {
+  const tries = source === 'osm' ? pairs.ng.length + pairs.abroad.length + 3 : 8;
+  for (let t = 0; t < tries; t++, step++) {
     const p = pairAt(pairs, step); if (!p) break;
+    if (source === 'osm' && !osmLeft(p)) continue;
     doneKey = `autoprospect:${today}:${p[0]}:${p[1]}`;
     if (opts.force || !(await env.CACHE.get(doneKey))) { pair = p; step++; break; }
   }
-  cfg.cursor = step % 1_000_000;
-  if (!pair) { await saveAuto(env, cfg, 'autopilot'); return { skipped: 'pairs already searched today' }; }
+  if (source !== 'osm') cfg.cursor = step % 1_000_000;
+  if (!pair) {
+    if (source === 'osm') cfg.day = { ...day, osm: cfg.osmPerDay ?? 24 };
+    await saveAuto(env, cfg, 'autopilot');
+    return { skipped: source === 'osm' ? 'OpenStreetMap: every city and niche already taken' : 'pairs already searched today' };
+  }
   const [niche, city] = pair;
   const vKey = `${niche}|${city}`;
   const visit = (cfg.visits?.[vKey] ?? 0) + 1; // visit 0 is the plain city-wide search the autopilot used before
-  cfg.visits = { ...(cfg.visits ?? {}), [vKey]: visit };
-  cfg.day = { date: today, searches: day.searches + 1 };
+  if (source !== 'osm') cfg.visits = { ...(cfg.visits ?? {}), [vKey]: visit };
+  if (source === 'maps') day.searches += 1;
+  else if (source === 'serper') day.serper = (day.serper ?? 0) + 1;
+  else { day.osm = (day.osm ?? 0) + 1; osmDone.add(`${nicheKey(niche)}|${city}`); cfg.osmDone = [...osmDone].slice(-500); }
+  cfg.day = day;
 
   const nigeria = isNigerian(city);
-  const { query } = searchFor(niche, city, visit);
+  const query = source === 'osm' ? `OpenStreetMap: ${NICHE_QUERY[nicheKey(niche)] ?? niche} in ${city}` : searchFor(niche, city, visit).query;
+  const sourceLabel = source === 'maps' ? 'Google Maps' : source === 'serper' ? 'Serper' : 'OpenStreetMap';
   let added = 0, seen = 0, freshN = 0, emails = 0, waAdded = 0, error: string | undefined;
   const pushed: Record<string, unknown>[] = [];
   try {
-    const { results } = await searchPlaces(env, query);
+    const results = source === 'maps' ? (await searchPlaces(env, query)).results
+      : source === 'serper' ? await searchSerper(env, query, city) : await searchOsm(nicheKey(niche), city);
     seen = results.length;
     const known = new Set((await all<{ maps_place_id: string }>(env.DB, 'SELECT maps_place_id FROM leads WHERE maps_place_id IS NOT NULL')).map((x) => x.maps_place_id));
     // Not a fit: branches of chains and franchises, national brands (they can't or won't buy from an agency).
@@ -323,16 +344,18 @@ export async function runAutoProspect(env: Bindings, opts: { force?: boolean; by
       const badSite = (x.siteIssues ?? []).length > 0;
       // AI track: customers are handled by hand at volume (busy: 60+ reviews) and nothing answers for them.
       const aiNeed = (x.aiSignals ?? []).length > 0 && (x.reviews ?? 0) >= 60 && !!AI_PITCH[key0];
-      if (!badSite && !aiNeed) continue;
+      // 10 Dec 2026: the AI writer now reads each site and decides the fit (web app, website or software), so a
+      // well-built site is no longer a reason to skip. Phone-only leads still need a visible website problem.
+      if (!email && !badSite && !aiNeed) continue;
       if (aiNeed) for (const g of x.aiSignals ?? []) if (!needs.includes(g)) { needs.push(g); x.reasons.unshift(g); x.score = Math.min(100, x.score + 8); }
       // Web-app fit: where this niche runs on a portal, a missing one is extra detail for the message.
       const key = nicheKey(niche);
       if (WEBAPP_PITCH[key]) for (const g of x.appGaps ?? []) if (!needs.includes(g)) { needs.push(g); x.reasons.unshift(g); x.score = Math.min(100, x.score + 6); }
       // One clear problem is enough (8 Dec 2026: asking for two abroad let almost nothing through).
-      if (needs.length < 1) continue;
-      // Size: only businesses big enough to pay for a web app.
-      if (!bigEnough(key, x.reviews)) continue;
-      if (x.score < cfg.minScore) continue;
+      if (!email && needs.length < 1) continue;
+      // Size: only businesses big enough to pay for a web app (OpenStreetMap has no reviews: the AI writer judges size).
+      if (x.reviews !== undefined && !bigEnough(key, x.reviews)) continue;
+      if (!email && x.score < cfg.minScore) continue;
       // Phone-only leads must be established enough to be worth a personal WhatsApp.
       if (!email && (x.reviews ?? 0) < 15) continue;
       // One lead per company: a second listing on a domain we already have is a branch.
@@ -347,24 +370,24 @@ export async function runAutoProspect(env: Bindings, opts: { force?: boolean; by
       const id = newId('L-');
       const gaps = [...x.reasons.filter((r) => r !== 'Email published on their site'), `Website is core: ${CORE_WHY[key]}`].join('; ');
       const pitch = !badSite && aiNeed ? `AI automation: ${AI_PITCH[key]}` : (WEBAPP_PITCH[key] ?? '');
-      const source = `Autopilot · Google Maps · ${query}`;
+      const src = `Autopilot · ${sourceLabel} · ${query}`;
       await run(env.DB,
         `INSERT INTO leads (id, created, niche, company, website, email, phone, city, country, tier, score, gaps, pitch, status, source, origin, found_by, maps_place_id, rating, notes, next_action, updated_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', ?, 'maps', 'auto', ?, ?, ?, ?, 'Autopilot')`,
         id, today, key, x.name.slice(0, 160), x.website ?? null, email ?? null, x.phone ?? null, city, countryOf(city) ?? 'Nigeria', tier, x.score,
-        gaps, pitch || null, source, x.place_id, x.rating ?? null,
+        gaps, pitch || null, src, x.place_id, x.rating ?? null,
         [x.address, x.maps_url, x.emails && x.emails.length > 1 ? `Other emails on site: ${x.emails.slice(1).join(', ')}` : ''].filter(Boolean).join('\n'),
-        email ? 'Email sequence: written by the morning routine, sent by LeadsHunter' : 'Send a WhatsApp intro');
-      if (email) pushed.push({ id, company: x.name.slice(0, 160), website: x.website ?? '', email, phone: x.phone ?? '', city, niche: key, tier, score: x.score, gaps, pitch, source, notes: x.address });
+        email ? 'Email sequence: researched and written by the AI writer, sent by LeadsHunter' : 'Send a WhatsApp intro');
+      if (email) pushed.push({ id, company: x.name.slice(0, 160), website: x.website ?? '', email, phone: x.phone ?? '', city, niche: key, tier, score: x.score, gaps, pitch, source: src, notes: x.address });
       else waAdded++;
       added++;
     }
     await env.CACHE.put(doneKey, '1', { expirationTtl: 60 * 60 * 26 });
   } catch (e: any) { error = String(e?.message ?? e).slice(0, 300); }
   if (pushed.length) await pushToEngine(env, pushed);
-  cfg.lastRun = { at: new Date().toISOString(), query, added, seen, fresh: freshN, emails, ...(error ? { error } : {}) };
+  cfg.lastRun = { at: new Date().toISOString(), query, added, seen, fresh: freshN, emails, source: sourceLabel, ...(error ? { error } : {}) };
   await saveAuto(env, cfg, opts.by ?? 'autopilot');
-  return { query, added, seen, fresh: freshN, emails, error };
+  return { query, added, seen, fresh: freshN, emails, error, source: sourceLabel };
 }
 
 /** Hands email leads to LeadsHunter (the morning routine writes their emails). Best effort: if the
