@@ -32,7 +32,7 @@ type Lead = { id: string; created: string; niche: string | null; company: string
 export type Draft = {
   fit: boolean; why_not?: string; sector: string; what_they_do: string; need: string; evidence: string; offer: 'web app' | 'website' | 'automation';
   build: string; contact_first_name?: string; contact_role?: string; opening_line: string; build_sentence: string; change_sentence: string;
-  subject: string; followup1: string;
+  subject: string; followup1: string; short_name?: string; model?: string;
 };
 export type Written = { subject: string; bodies: [string, string, string]; draft: Draft; greetName: string; problems: string[] };
 
@@ -88,6 +88,7 @@ export function lint(subject: string, step0: string, step1: string, opening: str
   if (w0 < 30 || w0 > 85) p.push(`first email must be 35 to 75 words (it has ${w0})`);
   if (w1 < 20 || w1 > 70) p.push(`follow-up must be 25 to 55 words (it has ${w1})`);
   if (/[—]/.test(step0 + step1)) p.push('no em dashes');
+  if (/\b(their (patients|clients|customers|staff|team|carers|nurses|families|drivers|buyers)|the company's)\b/i.test(s0 + ' ' + step1)) p.push('talk to them in the second person (your, not their)');
   if (/\b(a (quick |short )?call|a meeting|zoom|calendar|hop on|book a time)\b/i.test(s0)) p.push('the first email asks for a demo, never a call or meeting');
   return p;
 }
@@ -102,13 +103,16 @@ const DEMO_ASK = [
 const proofFor = (sector: string, country: string) => {
   const s = sector.toLowerCase();
   if (/logist|freight|cargo|courier|haul|shipping|transport/.test(s)) return 'We built Relay, a freight operations app a whole ops team uses daily.';
-  if (/care|staff|nurs|recruit|health/.test(s)) return `We built this for Ataam, a care-staffing company, taking them from paper timesheets to an app on their carers' phones.`;
+  if (/care|staff|nurs|recruit|health/.test(s)) return `We built the staff app for Ataam, a care-staffing company, which took them from paper timesheets to their carers' phones.`;
   return country === 'Nigeria' ? '' : '';
 };
 
 /** Assembles the three emails from the model's parts, in a fixed shape Michael approved. */
 export function assemble(L: Lead, d: Draft): Written {
-  const C = shortName(L.company);
+  const full = shortName(L.company);
+  // The model's short name is used only if it is really part of their name (never an invented one).
+  const sn = (d.short_name || '').replace(/[^\p{L}\p{N} &'.-]/gu, '').trim();
+  const C = sn && sn.length >= 2 && full.toLowerCase().includes(sn.toLowerCase()) ? sn : full;
   const country = L.country || 'Nigeria';
   const fn = (d.contact_first_name || '').trim().split(/\s+/)[0] ?? '';
   const greetName = /^[A-Z][a-z'-]{1,19}$/.test(fn) && !/^(team|admin|info|sales|office|manager|director|owner|support|hello|contact)$/i.test(fn) ? fn : '';
@@ -121,30 +125,57 @@ export function assemble(L: Lead, d: Draft): Written {
   const step0 = `${hi}\n\n${opening}\n\n${sentence(d.build_sentence)} ${sentence(d.change_sentence)}${proof && hash(L.id + 'p') % 2 === 0 ? ' ' + proof : ''}\n\n${ask}`;
   const step1 = `${hi}\n\n${sentence(d.followup1)}`;
   const site = d.offer === 'website' ? '' : `\n\nIf your public site needs a refresh too, I can send a homepage concept for ${C}.`;
-  const step2 = `${hi}\n\nOne last note from me on ${tidy(d.build).replace(/\.$/, '').toLowerCase()} for ${C}. ${proof || 'You can see apps and sites we have built at ferrnagency.com/work.'}${proof ? ' More of our work is at ferrnagency.com/work.' : ''}${site}\n\nWould 15 minutes next week for a quick demo be worth it, or should I close this for now?`;
+  const step2 = `${hi}\n\nOne last note from me on the ${tidy(d.build).replace(/\.$/, '').replace(/^(a|an|the)\s+/i, '').toLowerCase()} idea for ${C}. ${proof || 'You can see apps and sites we have built at ferrnagency.com/work.'}${proof ? ' More of our work is at ferrnagency.com/work.' : ''}${site}\n\nWould 15 minutes next week for a quick demo be worth it, or should I close this for now?`;
   const subject = tidy(d.subject).toLowerCase().replace(/[^a-z0-9 &'-]/g, '').replace(/\s+/g, ' ').trim();
   const problems = lint(subject, step0, step1, d.opening_line);
   return { subject, bodies: [step0, step1, step2], draft: d, greetName, problems };
 }
 
-const SYSTEM = `You research one business for Ferrn Digital Agency (Michael, a small team that builds custom web applications, websites and software for companies, mostly in the US, UK, Canada, Ireland and the UAE). You read the company's own website text and decide (1) whether they are a real fit and (2) the ONE thing Ferrn would build that would help them most, then write the parts of a short cold email in Michael's voice.
+const SYSTEM = `You research one business for Ferrn Digital Agency and write the parts of a short cold email from Michael, who runs Ferrn. Ferrn is a small team that builds custom web applications, websites and software for companies, mostly in the US, UK, Canada, Ireland and the UAE. Read the company's own website text, decide whether they are a real fit, pick the ONE thing Ferrn would build that would help them most, and write the email parts.
 
-WHAT FERRN BUILDS (pick one "offer"):
-- "web app": a custom portal or internal tool where a core job runs by phone, email, paper, PDF forms or spreadsheets. Examples: a customer portal for quotes, booking, payment and live tracking; a staff app for shifts, availability, clock-in and timesheets; a buyer portal with payment plans, receipts and progress updates; a client portal for documents and case status; a dashboard replacing spreadsheets.
-- "website": a fast, phone-friendly site that explains what they do and turns visitors into bookings or quote requests. Choose this only if their current site is clearly weak (thin, broken, dated, hard to use, no way to book or ask for a quote).
-- "automation": software that answers and routes customers automatically (booking and reminder flows, a website or WhatsApp assistant, document workflows), when customers are clearly served one by one by hand.
+WHAT FERRN BUILDS ("offer"):
+- "web app": a custom portal or internal tool where a core job runs by phone, email, paper, PDF forms or spreadsheets. E.g. a client portal for booking, payments and live updates; a staff app for shifts, availability, clock-in and timesheets; a buyer portal with payment plans, receipts and progress photos; a dashboard that replaces spreadsheets.
+- "website": a fast, phone-friendly site that explains what they do and turns visitors into bookings or quote requests. Only if their current site is clearly weak (thin, broken, dated, no way to book or ask for a quote).
+- "automation": booking and reminder flows, a website or WhatsApp assistant that answers common questions, document workflows. When customers are clearly served one by one by hand.
 
-FIT: fit is true only if this is a real, trading business with staff or many customers, whose work has a job that software would clearly improve. fit is false for: chains or franchise branches, government bodies, very large national brands, one-person freelancers, directories, job boards, other web/marketing agencies, or when the text is too thin to tell. For Nigerian companies, fit only if they are clearly large (several branches or 50+ staff) or serve customers abroad.
+FIT is false for: chains or franchise branches, hospitals or very large groups, government bodies, one-person freelancers, directories, job boards, web or marketing agencies, or when the text is too thin to tell. For companies in Nigeria: fit only if clearly large (several branches or 50+ staff) or serving customers abroad.
 
-WRITING RULES (Michael's): plain, warm, direct, specific to THIS company, from what their own site says. No hype. Never: picture, imagine, free, no cost, I noticed, I came across, struggling, enquiry, inquiry, leads, redesign, outdated, your site, transform, streamline, seamless, leverage, unlock, elevate, guarantee, discount, prices, invented numbers, em dashes, links. Never claim facts about them you did not read. US spelling for the USA and Canada, UK spelling for the UK, Ireland and elsewhere.
-- opening_line: 6 to 15 words, straight to the point, about them, not a question, never starting with "We", "Our" or "I". Kinds: OUTCOME ("Your carers could pick up open shifts from their phones."), PEER ("A freight firm much like yours now books and tracks every load online."), SIGNAL (something real from their site: "Saw you're hiring two more care coordinators in Baltimore."), DIRECT ("Customer portals for haulage firms that run on phone calls.").
-- build_sentence: one sentence, what Ferrn would build for them in plain words, naming two or three main features. Start with "We'd build" or "We could build".
-- change_sentence: one sentence, what changes for them (their customers serve themselves, their team stops chasing, the owner sees everything at a glance).
-- subject: 2 to 5 words, all lower case, about them (e.g. "shift app for brightcare", "tracking for acme haulage"). Never: free, offer, website, web app, design, demo, proposal, grow, opportunity, urgent, capital letters, punctuation.
-- followup1: 25 to 45 words, a SECOND feature that removes another pain for this kind of business, then offer the demo again in new words. Do not say "following up". No greeting, no sign-off.
-- contact_first_name: the first name of a named owner, founder, director or manager ONLY if it appears in the text with that role; otherwise "".
+HOW TO WRITE (Michael's rules):
+- Talk TO them: "you", "your team", "your carers", "your clients". Never "their" or "the company".
+- Be specific to THIS company: use what their site actually says (services, areas, how people book, what they ask customers to do by phone or email, job adverts, branches). Two companies must never get the same email.
+- Plain, warm, direct. No hype, no compliments, no questions about their struggles.
+- Never use: picture, imagine, free, no cost, I noticed, I came across, struggling, enquiry, inquiry, leads, redesign, outdated, your site, transform, streamline, seamless, leverage, unlock, elevate, empower, guarantee, discount, prices, em dashes, links, invented numbers or facts.
+- US spelling for the USA and Canada; UK spelling for the UK, Ireland, the UAE and elsewhere.
 
-Return ONLY a JSON object with these keys: fit (boolean), why_not (string, if not a fit), sector (string), what_they_do (one sentence), need (the one concrete job or problem, from their site), evidence (a short phrase you actually read on their site that shows it), offer ("web app" | "website" | "automation"), build (3 to 8 words naming what we'd build), contact_first_name, contact_role, opening_line, build_sentence, change_sentence, subject, followup1.`;
+THE PARTS:
+- short_name: what people would call the company in a sentence, usually its first word or two ("Risalla", "Eureka", "Bright Star Care" not "Bright Star Care Home Health Services LLC").
+- opening_line: 7 to 15 words, about them, a statement (not a question), never starting with We, Our, I or their own name. One of: OUTCOME ("Your nurses could pick up home visits from their phones, not WhatsApp groups."), SIGNAL (something real from their site: "Saw you're hiring two more care coordinators for the Marina area."), PEER ("A care agency much like yours now books every home visit online."), DIRECT ("Booking portals for home care teams that still take every booking by phone.").
+- build_sentence: one sentence starting "We'd build" or "We could build", what we'd build for them with two or three features that fit what they do.
+- change_sentence: one sentence on what changes for them, in second person ("Your coordinators stop ringing round for cover, and families see each visit as it happens.").
+- subject: 2 to 5 words, lower case, about them ("visit booking for risalla", "shift app for eureka nurses"). Never: free, offer, website, web app, design, demo, proposal, grow, opportunity, urgent, punctuation.
+- followup1: 30 to 50 words. A SECOND, different feature that removes another pain for this kind of business, then ask about the demo again in new words, as a question. Second person. No greeting, no sign-off, no "following up".
+- build: what we'd build as a short noun phrase without an article ("visit booking portal", "staff shift and timesheet app").
+- contact_first_name: first name of a named owner, founder, director or manager ONLY if it is in the text with that role; else "".
+
+EXAMPLE (a US home care agency whose site says "call our office to schedule a caregiver" and lists open caregiver jobs):
+{"fit":true,"why_not":"","sector":"home care","short_name":"Bright Star","what_they_do":"Non-medical home care in Baltimore County.","need":"Visits are scheduled by phone and caregivers are recruited by email","evidence":"Call our office to schedule a caregiver","offer":"web app","build":"family booking and caregiver shift app","contact_first_name":"Denise","contact_role":"Director","opening_line":"Families could book a caregiver for Mom without calling your office.","build_sentence":"We'd build Bright Star a booking portal for families plus a phone app where your caregivers pick up shifts and clock in.","change_sentence":"Your office stops juggling calls and texts, and families see every visit as it happens.","subject":"visit booking for bright star","followup1":"One more piece: when a caregiver calls out sick, the app could offer the shift to everyone available that day and fill it in minutes, instead of your coordinator phoning down a list. Would a short demo of that be useful?"}
+
+Return ONLY one JSON object with the keys: fit, why_not, sector, short_name, what_they_do, need, evidence, offer, build, contact_first_name, contact_role, opening_line, build_sentence, change_sentence, subject, followup1.`;
+
+/** The writing model: GPT-OSS 120B on Cloudflare Workers AI (much better writing than Llama), with Llama as backup. */
+async function callModel(env: Bindings, messages: { role: 'system' | 'user'; content: string }[], temperature: number): Promise<{ text: string; model: string }> {
+  if (env.AI) {
+    try {
+      const out: any = await (env.AI as any).run('@cf/openai/gpt-oss-120b', { messages, max_tokens: 3000, temperature });
+      const text = typeof out?.response === 'string' ? out.response
+        : out?.choices?.[0]?.message?.content ?? (out?.output ?? []).flatMap((o: any) => o?.content ?? []).filter((c: any) => c?.type === 'output_text').map((c: any) => c.text).join('');
+      if (typeof text === 'string' && text.includes('{')) return { text, model: 'gpt-oss-120b' };
+      console.warn('gpt-oss gave no JSON', JSON.stringify(out).slice(0, 300));
+    } catch (e) { console.warn('gpt-oss failed', e); }
+  }
+  const r = await complete(env, messages, { json: true, maxTokens: 900, temperature, bucket: 'ai-writer' });
+  return { text: r.text, model: r.provider };
+}
 
 export async function research(env: Bindings, L: Lead, text: string, fix?: string[]): Promise<Draft | null> {
   const user = `COMPANY: ${L.company}
@@ -153,7 +184,7 @@ FOUND AS: ${L.niche ?? ''}${L.gaps ? `\nWEBSITE CHECK (automatic): ${L.gaps.slic
 
 THEIR WEBSITE TEXT:
 ${text}${fix?.length ? `\n\nYOUR LAST ANSWER BROKE THESE RULES, FIX THEM: ${fix.join('; ')}` : ''}`;
-  const out = await complete(env, [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], { json: true, maxTokens: 900, temperature: fix ? 0.3 : 0.6, bucket: 'ai-writer' });
+  const out = await callModel(env, [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], fix ? 0.4 : 0.7);
   const d = extractJson<Partial<Draft> | null>(out.text, null);
   if (!d || typeof d !== 'object') return null;
   const str = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
@@ -162,6 +193,7 @@ ${text}${fix?.length ? `\n\nYOUR LAST ANSWER BROKE THESE RULES, FIX THEM: ${fix.
     fit: d.fit === true || String(d.fit).toLowerCase() === 'true', why_not: str(d.why_not), sector: str(d.sector), what_they_do: str(d.what_they_do), need: str(d.need),
     evidence: str(d.evidence), offer, build: str(d.build), contact_first_name: str(d.contact_first_name), contact_role: str(d.contact_role),
     opening_line: str(d.opening_line), build_sentence: str(d.build_sentence), change_sentence: str(d.change_sentence), subject: str(d.subject), followup1: str(d.followup1),
+    short_name: str(d.short_name), model: out.model,
   };
 }
 
