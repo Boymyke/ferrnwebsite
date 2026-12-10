@@ -561,6 +561,10 @@ console.log('19. Studio AI writer: addOutreach queues each lead\'s own sequence 
   ok(L && L.status === 'Queued' && L.pitch === 'Staff rota app' && L.contact_name === 'Sam' && /AI research/.test(L.notes), 'the lead keeps its Studio id and gets the research');
   const ms = E.rows('Messages').filter(m => m.lead_id === 'L-new1');
   ok(ms.length === 3 && ms.map(m => String(m.step)).join() === '0,1,2' && ms[0].status === 'queued', 'three steps queued');
+  E.ctx.dashAction('addLeads', { leads: [{ id: 'L-lost1', company: 'Peace Home Care', email: 'admin@peace.ca', city: 'Toronto', tier: 'B', status: 'Lost' }] });
+  ok(E.rows('Leads').find(l => l.id === 'L-lost1').status === 'Lost', 'a lead the old writer turned down is Lost');
+  const rv = E.ctx.dashAction('addOutreach', { items: [{ lead: { id: 'L-lost1', company: 'Peace Home Care' }, messages: seq('peace'), update: { status: 'New', pitch: 'Carer app' } }] });
+  ok(rv.result['L-lost1'] === 'queued' && E.rows('Leads').find(l => l.id === 'L-lost1').status === 'Queued', 'the AI writer can reopen it with its own emails');
   const again = E.ctx.dashAction('addOutreach', { items: [{ lead: { id: 'L-new1', company: 'Bright Care' }, messages: seq('bright') }] });
   ok(again.result['L-new1'] === 'already' && E.rows('Messages').filter(m => m.lead_id === 'L-new1').length === 3, 'sending the same lead twice does not double the emails');
 }

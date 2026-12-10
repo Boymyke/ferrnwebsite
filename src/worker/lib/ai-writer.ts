@@ -228,9 +228,13 @@ export async function runAiWriter(env: Bindings, opts: { force?: boolean; limit?
     if (!room && !opts.force) return { skipped: 'today\'s target is queued' };
     const cands = await all<Lead>(env.DB, `SELECT id, created, niche, company, website, email, phone, city, country, tier, score, gaps, pitch, source, notes FROM leads
       WHERE email IS NOT NULL AND email <> '' AND website IS NOT NULL AND website <> '' AND (found_by = 'auto' OR origin = 'engine')
-        AND status IN ('New', 'Preview ready') AND created >= date('now', '-30 day')
+        AND created >= date('now', '-45 day') AND last_reply IS NULL
+        AND (status IN ('New', 'Preview ready')
+          -- 10 Dec 2026: the old Claude writer turned down hundreds of companies abroad mostly for "no named owner".
+          -- Those were never emailed: the AI writer gives them a fresh look (once: its own verdict is final).
+          OR (status = 'Lost' AND COALESCE(country, 'Nigeria') <> 'Nigeria' AND (notes LIKE '%Not a fit:%' OR notes LIKE '%Outside focus%') AND notes NOT LIKE '%AI research%'))
         AND id NOT IN (SELECT lead_id FROM email_log WHERE lead_id IS NOT NULL)
-      ORDER BY CASE WHEN country = 'Nigeria' THEN 1 ELSE 0 END, created DESC, score DESC LIMIT 60`);
+      ORDER BY CASE WHEN status = 'Lost' THEN 1 ELSE 0 END, CASE WHEN country = 'Nigeria' THEN 1 ELSE 0 END, created DESC, score DESC LIMIT 60`);
     const todo: Lead[] = [];
     for (const L of cands) {
       if (todo.length >= Math.min(opts.limit ?? cfg.perRun, room || cfg.perRun)) break;
@@ -255,7 +259,7 @@ export async function runAiWriter(env: Bindings, opts: { force?: boolean; limit?
             { step: 1, channel: 'email', body: w.bodies[1], delay_days: 4 },
             { step: 2, channel: 'email', body: w.bodies[2], delay_days: 9 },
           ],
-          update: { pitch: d.build, est_value: estValue(d.offer, country), ...(d.contact_first_name ? { contact_name: d.contact_first_name } : {}), append_note: note },
+          update: { status: 'New', pitch: d.build, est_value: estValue(d.offer, country), ...(d.contact_first_name ? { contact_name: d.contact_first_name } : {}), append_note: note },
         });
       } else if (r.outcome.result === 'rejected') {
         items.push({ lead: { id: L.id, company: L.company, email: L.email, website: L.website, city: L.city ?? '' }, messages: [], update: { status: 'Lost', append_note: `AI research ${lagosDate()}: not a fit (${(r.outcome.why ?? '').slice(0, 160)})` } });
