@@ -117,7 +117,7 @@ export function assemble(L: Lead, d: Draft): Written {
   const fn = (d.contact_first_name || '').trim().split(/\s+/)[0] ?? '';
   const greetName = /^[A-Z][a-z'-]{1,19}$/.test(fn) && !/^(team|admin|info|sales|office|manager|director|owner|support|hello|contact)$/i.test(fn) ? fn : '';
   const hi = greetName ? `Hi ${greetName},` : `Hi ${C} team,`;
-  const tidy = (t: string) => t.replace(/\s*[—–]\s*/g, ', ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s{2,}/g, ' ').replace(/\bthe the\b/gi, 'the').trim();
+  const tidy = (t: string) => t.replace(/[\u2010\u2011]/g, '-').replace(/\s*[—–]\s*/g, ', ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s{2,}/g, ' ').replace(/\bthe the\b/gi, 'the').trim();
   const sentence = (t: string) => { t = tidy(t); return t && !/[.!?]$/.test(t) ? t + '.' : t; };
   const opening = sentence(d.opening_line);
   const proof = proofFor(d.sector || L.niche || '', country);
@@ -178,7 +178,11 @@ async function callModel(env: Bindings, messages: { role: 'system' | 'user'; con
 }
 
 export async function research(env: Bindings, L: Lead, text: string, fix?: string[]): Promise<Draft | null> {
-  const user = `COMPANY: ${L.company}
+  const kinds = ['OUTCOME', 'SIGNAL', 'PEER', 'DIRECT'];
+  const kind = kinds[hash(L.id + 'k') % kinds.length];
+  const user = `OPENING LINE KIND FOR THIS ONE: ${kind}${kind === 'SIGNAL' ? ' (if their site shows no real, specific signal such as hiring, a new branch or a new service, use OUTCOME instead)' : ''}
+
+COMPANY: ${L.company}
 CITY: ${L.city ?? ''}, ${L.country ?? ''}
 FOUND AS: ${L.niche ?? ''}${L.gaps ? `\nWEBSITE CHECK (automatic): ${L.gaps.slice(0, 400)}` : ''}
 
