@@ -1432,3 +1432,29 @@ main .room-close h2.h-display { max-width: 16ch; }
 .bob-ghost .ghost, .bob-ghost:hover .ghost { filter: drop-shadow(0 6px 10px rgba(0,0,0,.22)); }
 .bob-ghost .ghost-float::before { display: none; }
 @keyframes g-phase { 0%, 100% { opacity: 1; } 35%, 60% { opacity: .4; } }
+/* case study extras (Ataam, 14 Dec 2026): lists, timeline, security box, closing call to action */
+.case-list { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.case-list li { position: relative; padding-left: 22px; font-size: 17px; line-height: 1.55; color: var(--ink); opacity: .82; }
+.case-list li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
+.case-timeline { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 0; border-left: 2px solid var(--line); }
+.case-timeline li { position: relative; display: grid; gap: 2px; padding: 0 0 18px 22px; }
+.case-timeline li:last-child { padding-bottom: 0; }
+.case-timeline li::before { content: ''; position: absolute; left: -7px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--bg); }
+.case-timeline time { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.case-timeline span { font-size: 17px; }
+.case-security { border-radius: 8px; border: var(--bw) solid var(--line); background: var(--panel); padding: 24px; }
+.case-security h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; margin: 0 0 14px; font-weight: 600; }
+.case-security h2 .i { color: var(--accent); }
+.case-security ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.case-security li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.5; }
+.case-security li .i { color: var(--accent); flex: none; margin-top: 4px; }
+.case-cta { border-radius: 8px; padding: clamp(24px, 4vw, 36px); background: var(--accent); color: #fff; }
+.case-cta h2 { margin: 0 0 8px; font-size: clamp(22px, 2.4vw, 30px); font-weight: 600; letter-spacing: -.02em; }
+.case-cta p { margin: 0 0 20px; font-size: 17px; line-height: 1.55; opacity: .92; }
+.case-cta .case-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.case-cta .btn-primary { background: #fff; color: #111; border-color: #fff; }
+.case-cta .btn-ghost { color: #fff; border-color: rgba(255, 255, 255, .6); }
+.results strong.long { font-size: clamp(18px, 2vw, 22px); line-height: 1.4; letter-spacing: -.01em; }
+.case-cta .case-actions .btn.btn-ghost { color: #fff; background: transparent; border-color: rgba(255, 255, 255, .6); }
+.case-cta .case-actions .btn.btn-ghost:hover { background: rgba(255, 255, 255, .12); }
+.results > div:only-child { grid-column: 1 / -1; }

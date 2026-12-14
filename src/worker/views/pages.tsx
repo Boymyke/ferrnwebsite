@@ -25,6 +25,15 @@ export function WorkPage({ lang, ctx, projects }: { lang: Lang; ctx: SiteCtx; pr
   );
 }
 
+/** A case-study paragraph; lines starting with "- " become a list (intro line first). */
+function CaseText({ text }: { text: string }) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const items = lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
+  if (!items.length) return <p>{text}</p>;
+  const intro = lines.filter((l) => !l.startsWith('- ')).join(' ');
+  return <>{intro ? <p>{intro}</p> : null}<ul class="case-list">{items.map((x) => <li>{x}</li>)}</ul></>;
+}
+
 export function CasePage({ lang, ctx, p, next, testimonial, note }: { lang: Lang; ctx: SiteCtx; p: PublicProject; next: PublicProject | null; testimonial?: TestimonialRow | null; note?: boolean }) {
   const cover = shotOf(p);
   const facts: [string, string][] = [
@@ -61,7 +70,18 @@ export function CasePage({ lang, ctx, p, next, testimonial, note }: { lang: Lang
           {p.live ? <a class="btn btn-ghost btn-sm" href={p.live} target="_blank" rel="noopener">Visit live site {icon('external-link', { size: 14 })}</a> : null}
         </aside>
         <div class="case-story">
-          {sections.filter(([, v]) => v).map(([k, v], i) => <section class="case-sec reveal"><h2>{k}</h2><p>{v}</p></section>)}
+          {sections.filter(([, v]) => v).map(([k, v]) => <section class="case-sec reveal"><h2>{k}</h2><CaseText text={v!} /></section>)}
+          {p.timeline?.length ? (
+            <section class="case-sec reveal"><h2>Timeline</h2>
+              <ol class="case-timeline">{p.timeline.map((x) => <li><time>{x.date}</time><span>{x.label}</span></li>)}</ol>
+            </section>
+          ) : null}
+          {p.security?.length ? (
+            <section class="case-security reveal">
+              <h2>{icon('shield-check', { size: 20 })} Security and compliance</h2>
+              <ul>{p.security.map((x) => <li>{icon('check', { size: 15 })}{x}</li>)}</ul>
+            </section>
+          ) : null}
           {p.points.length ? <div class="case-points">{p.points.map((x) => <div class="case-point reveal">{icon(x.icon, { size: 20 })}<h3>{x.title}</h3><p>{x.text}</p></div>)}</div> : null}
           {p.gallery.length ? <div class="case-gallery">{p.gallery.map((g) => g.kind === 'video'
             ? <figure class="reveal"><video src={mediaUrl(g.src)!} controls playsinline preload="metadata"></video>{g.caption ? <figcaption>{g.caption}</figcaption> : null}</figure>
@@ -69,10 +89,20 @@ export function CasePage({ lang, ctx, p, next, testimonial, note }: { lang: Lang
           {p.results.length ? (
             <section class="case-results reveal">
               <h2>Results</h2>
-              <div class="results">{p.results.map((r) => <div><strong>{r.value}</strong><span>{r.label}</span>{r.note ? <small>{r.note}</small> : null}</div>)}</div>
+              <div class="results">{p.results.map((r) => <div><strong class={r.value.length > 40 ? 'long' : undefined}>{r.value}</strong><span>{r.label}</span>{r.note ? <small>{r.note}</small> : null}</div>)}</div>
             </section>
           ) : null}
           {testimonial ? <div class="case-quote"><Testimonial x={testimonial} i={0} /></div> : null}
+          {p.cta ? (
+            <section class="case-cta reveal">
+              <h2>{p.cta.title}</h2>
+              <p>{p.cta.text}</p>
+              <div class="case-actions">
+                <a class="btn btn-primary" href={href(lang, p.cta.primary.href)}>{p.cta.primary.label} {icon('arrow-right', { size: 15 })}</a>
+                {p.cta.secondary ? <a class="btn btn-ghost" href={href(lang, p.cta.secondary.href)}>{p.cta.secondary.label}</a> : null}
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
       {next ? (

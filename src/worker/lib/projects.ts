@@ -9,14 +9,22 @@ export type PublicProject = {
   services: string[]; tech: string[]; summary: string | null; context: string | null; challenge: string | null; approach: string | null; solution: string | null;
   results: { label: string; value: string; note?: string }[]; points: { icon: string; title: string; text: string }[];
   meta_title: string | null; meta_description: string | null; accent: string | null; testimonial_id: string | null;
+  timeline?: Project['timeline']; security?: string[]; cta?: Project['cta'];
 };
 
 const fromLegacy = (p: Project): PublicProject => ({
   slug: p.slug, title: p.title, client: p.client, category: p.category, also: p.also, type: p.type, industry: p.industry, year: p.year, live: p.live,
-  featured: p.featured, cover: p.image ?? null, gallery: [], services: [], tech: [], summary: p.summary, context: p.context, challenge: p.challenge,
-  approach: null, solution: p.solution, results: p.impact ? [{ label: 'Effect', value: p.impact }] : [], points: p.points,
-  meta_title: null, meta_description: p.meta, accent: null, testimonial_id: null,
+  featured: p.featured, cover: p.image ?? null, gallery: [], services: p.services ?? [], tech: p.tech ?? [], summary: p.summary, context: p.context, challenge: p.challenge,
+  approach: p.approach ?? null, solution: p.solution, results: p.impact ? [{ label: 'Effect', value: p.impact }] : [], points: p.points,
+  meta_title: p.metaTitle ?? null, meta_description: p.meta, accent: null, testimonial_id: null, timeline: p.timeline, security: p.security, cta: p.cta,
 });
+/** Extras that only exist in the code (points, cover, timeline, security box, call to action) carry over to Studio rows. */
+const withLegacy = (p: PublicProject, l: Project | undefined) => {
+  if (!l) return p;
+  p.points = l.points; p.cover = p.cover ?? l.image ?? null; p.live = p.live ?? l.live;
+  p.timeline = l.timeline; p.security = l.security; p.cta = l.cta;
+  return p;
+};
 
 const fromRow = (r: any): PublicProject => ({
   slug: r.slug, title: r.name, client: r.client, category: r.category, type: r.type, industry: r.industry, year: r.year,
@@ -35,17 +43,14 @@ export async function loadProjects(env: Bindings): Promise<PublicProject[]> {
   if (!rows.length) return PROJECTS.map(fromLegacy);
   const legacy = new Map(PROJECTS.map((p) => [p.slug, p]));
   return rows.map((r) => {
-    const p = fromRow(r);
-    const l = legacy.get(p.slug);
-    // Keep the hand-written highlight points from the code until the Studio has its own.
-    if (l) { p.points = l.points; p.cover = p.cover ?? l.image ?? null; p.live = p.live ?? l.live; }
-    return p;
+    // Keep the hand-written highlight points (and other code-only extras) until the Studio has its own.
+    return withLegacy(fromRow(r), legacy.get(r.slug));
   });
 }
 
 export async function loadProject(env: Bindings, slug: string): Promise<PublicProject | null> {
   const row = await first<any>(env.DB, `SELECT ${PUBLIC_COLS} FROM projects WHERE public = 1 AND slug = ?`, slug).catch(() => null);
-  if (row) { const p = fromRow(row); const l = PROJECTS.find((x) => x.slug === slug); if (l) { p.points = l.points; p.cover = p.cover ?? l.image ?? null; p.live = p.live ?? l.live; } return p; }
+  if (row) return withLegacy(fromRow(row), PROJECTS.find((x) => x.slug === slug));
   const any = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) AS n FROM projects WHERE public = 1').catch(() => null);
   if (any?.n) return null; // Studio is the source of truth once anything is published
   const l = PROJECTS.find((x) => x.slug === slug);

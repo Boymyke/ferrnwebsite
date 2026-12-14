@@ -1,5 +1,8 @@
 // Generated from the legacy data/projects.php, edit freely.
-export type Project = { slug: string; title: string; type: string; category: "website" | "webapp" | "ai"; industry: string; year: string; live: string; client: string; featured: boolean; meta: string; summary: string; context: string; challenge: string; solution: string; impact: string; image?: string; points: { icon: string; title: string; text: string }[]; also?: ("website" | "webapp" | "ai")[] };
+export type Project = { slug: string; title: string; type: string; category: "website" | "webapp" | "ai"; industry: string; year: string; live: string; client: string; featured: boolean; meta: string; summary: string; context: string; challenge: string; solution: string; impact: string; image?: string; points: { icon: string; title: string; text: string }[]; also?: ("website" | "webapp" | "ai")[];
+  /** Optional extras (Ataam, 14 Dec 2026): how we worked, services and stack, dated milestones, a security box and a closing call to action. */
+  approach?: string; services?: string[]; tech?: string[]; metaTitle?: string; timeline?: { date: string; label: string }[]; security?: string[];
+  cta?: { title: string; text: string; primary: { label: string; href: string }; secondary?: { label: string; href: string } } };
 
 export const PROJECTS: Project[] = [
     {
@@ -173,37 +176,59 @@ export const PROJECTS: Project[] = [
         "image": "/media/covers/2026-11/f1efc6edc94d.webp", "slug": "aroda"
     },
     {
-        "title": "Ataam",
-        "type": "Web Application",
+        "title": "Ataam Healthcare",
+        "type": "HIPAA Web Application (PWA)",
         "category": "webapp",
-        "industry": "Healthcare Staffing",
+        "industry": "Healthcare staffing & residential care",
         "year": "2026",
         "live": "",
         "client": "Ataam Health Care LLC",
         "featured": true,
-        "meta": "A secure care-operations web app for Ataam Health Care: GPS-assisted clock-in, staff credentials, care documentation, incidents and management analytics in one place.",
-        "summary": "One connected system for every shift: a secure, mobile-friendly web app that replaces paper timesheets and scattered records for a US care-staffing provider.",
-        "context": "Ataam provides staffing, therapy and residential care services. Attendance, staff credentials, patient documentation, incidents and appointments were handled across paper and separate tools.",
-        "challenge": "Leadership needed to see what was scheduled, who actually arrived, who is authorised to record care and what is approaching non-compliance, without chasing paperwork.",
-        "solution": "We designed an admin control centre for the office and a phone-first staff app for the field: GPS-assisted clock-in and out with supervisor verification, licence expiry alerts, intake, daily notes, incidents and analytics, built as an installable PWA.",
-        "impact": "Shifts, credentials and care records move into one auditable, permissioned workflow.",
+        "metaTitle": "Ataam Healthcare: HIPAA web app for care staffing | Ferrn",
+        "meta": "How Ferrn built a HIPAA-ready web app for Ataam Healthcare: GPS and supervisor-verified clock-ins, digital charting, incident reports and licence alerts.",
+        "summary": "A HIPAA-ready web app that replaced Ataam Healthcare's paper timesheets, charts and schedules with GPS and supervisor-verified shifts, digital charting and automatic licence alerts.",
+        "context": "Ataam Health Care supplies nurses and care staff to hospitals and nursing homes, and runs residential homes for children with disabilities. Its field team of RNs, LPNs, CNAs, GNAs, CMTs and aides works across many sites, while a small admin team handles scheduling, compliance and hiring.",
+        "challenge": "Time-tracking, patient charting and scheduling all ran on paper. Hours were hard to verify, so time theft was costing the business money. Records were slow to find, expiring nurse licences were easy to miss, and keeping patient information on paper made HIPAA compliance hard to prove.",
+        "approach": "We started with discovery calls and a written product brief, then mapped every role (admin, RN, LPN, CNA, GNA, CMT, aide and job applicant) into user stories and step-by-step journeys. The staff and admin portals were designed in Figma and approved with Ataam before build. We built against agreed test cases and security requirements, beta-tested the app with Ataam's own staff, and handed over with a launch walkthrough, user guides and a signed Business Associate Agreement.",
+        "solution": "One progressive web app that staff use on their phones and admins use on desktop:\n- Clock-in and clock-out checked by GPS and confirmed by an on-site supervisor\n- Shift scheduling and assignment for admins\n- Digital patient intake for RNs and admins\n- Daily charting of shift notes per patient\n- Incident reporting with investigation and resolution tracking\n- Automatic alerts before licences and credentials expire\n- A recruitment portal where new nurses apply, with admin approval\n- Security built for HIPAA: multi-factor login, role-based access, encryption and audit logs that cannot be edited",
+        "impact": "Shifts, credentials and care records move from paper into one auditable, permissioned workflow.",
         "points": [
             {
-                "icon": "map-pin",
-                "title": "Verified attendance",
-                "text": "GPS-assisted clock-in and out, supervisor verification and a logged fallback."
+                "icon": "shield-check",
+                "title": "HIPAA safeguards",
+                "text": "Multi-factor login, role-based access, encryption and audit logs, under a signed BAA."
             },
             {
-                "icon": "badge-check",
-                "title": "Credential control",
-                "text": "Licence and certification expiry surfaces before it blocks a shift."
+                "icon": "clock-4",
+                "title": "Verified hours",
+                "text": "GPS and an on-site supervisor confirm every clock-in and clock-out."
             },
             {
-                "icon": "layout-dashboard",
-                "title": "Management view",
-                "text": "Scheduled, verified, exceptions and licences due on one overview."
+                "icon": "file-heart",
+                "title": "Digital charting",
+                "text": "Intake, daily notes and incidents recorded per patient, not on paper."
             }
         ],
+        "services": ["Product discovery", "UI/UX design", "Web app development", "HIPAA security & compliance", "QA & testing"],
+        "tech": ["React", "TypeScript", "Vite", "Tailwind CSS", "PWA", "Django", "PostgreSQL", "PostGIS", "Redis", "Google Cloud Run", "Cloud SQL"],
+        "timeline": [
+            { "date": "24 Aug 2026", "label": "Kickoff and discovery" },
+            { "date": "7 Oct 2026", "label": "Planned delivery of the first release" },
+            { "date": "Since launch", "label": "Ferrn runs the app and ships updates" }
+        ],
+        "security": [
+            "Multi-factor login for every account",
+            "Role-based access, so each role sees only what it needs",
+            "Encrypted data and audit logs that cannot be edited",
+            "A signed Business Associate Agreement (BAA)",
+            "No patient data or real staff names appear in this case study"
+        ],
+        "cta": {
+            "title": "Run a care or staffing agency?",
+            "text": "We build scheduling, verified clock-in and compliance apps like this one. Book a short demo and we will walk you through how it would work for your team.",
+            "primary": { "label": "Book a demo", "href": "/contact" },
+            "secondary": { "label": "Web application services", "href": "/services#apps" }
+        },
         "image": "/assets/work/ataam-login.webp",
         "slug": "ataam"
     },
