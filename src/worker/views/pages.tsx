@@ -34,6 +34,7 @@ function CaseText({ text }: { text: string }) {
   return <>{intro ? <p>{intro}</p> : null}<ul class="case-list">{items.map((x) => <li>{x}</li>)}</ul></>;
 }
 
+import { TrustpilotStrip } from './trustpilot';
 export function CasePage({ lang, ctx, p, next, testimonial, note }: { lang: Lang; ctx: SiteCtx; p: PublicProject; next: PublicProject | null; testimonial?: TestimonialRow | null; note?: boolean }) {
   const cover = shotOf(p);
   const facts: [string, string][] = [
@@ -93,6 +94,7 @@ export function CasePage({ lang, ctx, p, next, testimonial, note }: { lang: Lang
             </section>
           ) : null}
           {testimonial ? <div class="case-quote"><Testimonial x={testimonial} i={0} /></div> : null}
+          {p.slug === 'ataam' ? <TrustpilotStrip note="This app was reviewed on Trustpilot and rated 5 out of 5." /> : null}
           {p.cta ? (
             <section class="case-cta reveal">
               <h2>{p.cta.title}</h2>
@@ -293,6 +295,7 @@ export function ContactPage({ lang, ctx, rfp }: { lang: Lang; ctx: SiteCtx; rfp?
               {ctx.get('company.phone') ? <a href={`https://wa.me/${ctx.get('company.phone').replace(/\D/g, '')}`} target="_blank" rel="noopener">{icon('message-circle', { size: 18 })}<span>WhatsApp<small>{ctx.get('company.phone')}</small></span></a> : null}
               {rfp ? <a href={href(lang, '/procurement')}>{icon('file-text', { size: 18 })}<span>Procurement information<small>Vendor details, policies, company profile</small></span></a> : null}
             </div>
+            <TrustpilotStrip />
           </div>
           <ContactForm lang={lang} type={rfp ? 'rfp' : 'contact'} ctx={ctx} />
         </div>

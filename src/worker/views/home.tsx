@@ -180,6 +180,7 @@ const OFFERS: [string, string, string, string, string][] = [
 
 const STATS: [string, string][] = [['50+', 'Projects delivered'], ['10+', 'Industries served'], ['25+', 'Years of combined experience'], ['99%', 'Project completion rate']];
 
+import { TrustpilotStrip } from './trustpilot';
 export function HomePage(p: {
   lang: Lang; ctx: SiteCtx; projects: PublicProject[]; products: ProductRow[]; testimonials: TestimonialRow[]; posts: PostRow[]; team?: TeamRow[];
 }) {
@@ -483,6 +484,9 @@ export function HomePage(p: {
           </div>
         </section>
       ) : null}
+
+      {/* ── Trustpilot: live review count from Trustpilot itself ── */}
+      <section class="room room-dark tp-room"><div class="wrap"><TrustpilotStrip /></div></section>
 
       {/* ── closing ── */}
       <section class="room room-dark room-close" id="contact">

@@ -1458,3 +1458,17 @@ main .room-close h2.h-display { max-width: 16ch; }
 .case-cta .case-actions .btn.btn-ghost { color: #fff; background: transparent; border-color: rgba(255, 255, 255, .6); }
 .case-cta .case-actions .btn.btn-ghost:hover { background: rgba(255, 255, 255, .12); }
 .results > div:only-child { grid-column: 1 / -1; }
+/* Trustpilot strip (14 Dec 2026) */
+.tp-room { padding-block: clamp(28px, 5vw, 56px) 0; }
+.tp-strip { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px 32px; align-items: center; padding: clamp(18px, 3vw, 26px); border-radius: 8px; border: var(--bw, 1px) solid var(--line); background: var(--panel); }
+.tp-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.tp-label .i { fill: currentColor; }
+.tp-copy p { margin: 8px 0 0; font-size: 17px; line-height: 1.5; color: var(--ink); }
+.tp-side { display: grid; gap: 12px; }
+.tp-side .trustpilot-widget { min-height: 24px; }
+.tp-side .trustpilot-widget > a { font-size: 15px; color: var(--ink); }
+.tp-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.tp-links a { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.tp-links a:hover { color: var(--accent); }
+.contact-page .tp-strip { grid-template-columns: 1fr; margin-top: 28px; }
+@media (max-width: 760px) { .tp-strip { grid-template-columns: 1fr; } }
